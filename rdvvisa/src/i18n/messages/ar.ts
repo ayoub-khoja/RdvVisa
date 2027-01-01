@@ -760,4 +760,8 @@ export const ar: Messages = {
   "{count} client": "{count} عميل",
   "{count} clients": "{count} عملاء",
   "Voir les {count} clients": "عرض كل العملاء ({count})",
+  "Les adresses RdvVisa des clients arrivent déjà seules.": "عناوين RdvVisa الخاصة بالعملاء تعمل تلقائيًا.",
+  "Serveur non accepté : utilisez son nom complet et le port 993.": "الخادم غير مقبول: استعمل اسمه الكامل والمنفذ 993.",
+  "Cette boîte est déjà enregistrée ailleurs. Écrivez à l'administrateur avec un ticket.": "هذا الصندوق مسجّل مسبقًا في مكان آخر. راسل المسؤول عبر تذكرة.",
+  "Connectez ici les boîtes de vos clients déjà inscrits. Pour un nouveau client, son adresse RdvVisa suffit.": "اربط هنا صناديق عملائك المسجّلين مسبقًا. للعميل الجديد، يكفي عنوان RdvVisa الخاص به.",
 };

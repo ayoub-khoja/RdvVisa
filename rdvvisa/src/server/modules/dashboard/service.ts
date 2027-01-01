@@ -24,7 +24,7 @@ export async function getCounters(viewer: Viewer) {
     // Change à chaque email reçu : les pages ouvertes se rafraîchissent, un code apparaît sans recharger.
     db.select({ id: emails.id }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
     .where(scopeTo(viewer, mailboxes.agencyId)).orderBy(desc(emails.id)).limit(1).get(),
-    viewer.role === "admin" ? db.select({ value: count() }).from(mailboxAccess).where(isSilent()).get() : undefined,
+    db.select({ value: count() }).from(mailboxAccess).innerJoin(mailboxes, eq(mailboxes.id, mailboxAccess.mailboxId)).where(and(isSilent(), scopeTo(viewer, mailboxes.agencyId))).get(),
   ]);
   return {
     toConfirm: toConfirm?.value ?? 0, latestAppointment: toConfirm?.latest ?? 0, emails: review?.value ?? 0, tickets: waiting?.value ?? 0,

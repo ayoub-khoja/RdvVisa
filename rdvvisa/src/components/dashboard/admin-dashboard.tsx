@@ -22,7 +22,7 @@ export async function AdminDashboard({ viewer }: { viewer: Viewer }) {
   const { t, stored, formatLongDate, formatMoney } = await getI18n();
   const [counters, clients, totals, upcoming, waitlists, unresolved, agencies, due, connected, addresses] = await Promise.all([
     getCounters(viewer), clientCounts(viewer), billingTotals(viewer), nextAppointments(viewer, 6), endingWaitlists(viewer, 6), unresolvedCount(viewer),
-    listAgencies(), dueByAgency(), countConnected(), addressTotals(),
+    listAgencies(), dueByAgency(), countConnected(viewer), addressTotals(),
   ]);
   const external = agencies.filter(({ agency }) => !agency.isInternal);
   const sum = (key: "clients" | "mailboxes") => agencies.reduce((total, row) => total + row[key], 0);

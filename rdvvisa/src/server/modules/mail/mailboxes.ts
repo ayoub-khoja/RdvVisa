@@ -1,14 +1,23 @@
 import "server-only";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
-import { getDb } from "@/server/db";
+import { getDb, type DbOrTx } from "@/server/db";
 import { agencies, clientAddresses, clients, emails, mailboxAccess, mailboxes } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 
 // L'adresse créée pour un client se voit dans sa fiche, pas parmi les boîtes partagées.
 const isShared = isNull(clientAddresses.mailboxId);
 
-export function listMailboxes() {
+/** Une boîte partagée de cette agence, ou de n'importe laquelle pour l'administrateur. */
+export async function getOwnedMailbox(db: DbOrTx, viewer: Viewer, id: number) {
+  const box = await db.select({ id: mailboxes.id, address: mailboxes.address }).from(mailboxes)
+    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, mailboxes.id))
+    .where(and(eq(mailboxes.id, id), isShared, scopeTo(viewer, mailboxes.agencyId))).get();
+  if (!box) throw new UserError("Boîte introuvable.");
+  return box;
+}
+
+export function listMailboxes(viewer: Viewer) {
   const db = getDb();
   const perMailbox = db.select({ mailboxId: clients.mailboxId, value: count().as("value") }).from(clients).groupBy(clients.mailboxId).as("counts");
   return db.select({
@@ -18,7 +27,7 @@ export function listMailboxes() {
   }).from(mailboxes)
     .innerJoin(agencies, eq(agencies.id, mailboxes.agencyId))
     .leftJoin(perMailbox, eq(perMailbox.mailboxId, mailboxes.id))
-    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, mailboxes.id)).leftJoin(mailboxAccess, eq(mailboxAccess.mailboxId, mailboxes.id)).where(isShared)
+    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, mailboxes.id)).leftJoin(mailboxAccess, eq(mailboxAccess.mailboxId, mailboxes.id)).where(and(isShared, scopeTo(viewer, mailboxes.agencyId)))
     // Les boîtes en panne d'abord : ce sont les seules qui demandent une action.
     .orderBy(desc(isNotNull(mailboxAccess.failedSince)), agencies.name, mailboxes.address).all();
 }
@@ -38,8 +47,9 @@ export function addMailboxes(agencyId: number, addresses: string[]) {
   });
 }
 
-export async function deleteMailbox(id: number) {
+export async function deleteMailbox(viewer: Viewer, id: number) {
   await getDb().transaction(async (tx) => {
+    await getOwnedMailbox(tx, viewer, id);
     const used = await tx.select({ id: clients.id }).from(clients).where(eq(clients.mailboxId, id)).get()
       ?? await tx.select({ id: emails.id }).from(emails).where(eq(emails.mailboxId, id)).get();
     if (used) throw new UserError("Cette boîte a déjà des clients ou des emails : elle ne peut pas être supprimée.");

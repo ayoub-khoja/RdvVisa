@@ -758,4 +758,8 @@ export const en = {
   "{count} client": "{count} client",
   "{count} clients": "{count} clients",
   "Voir les {count} clients": "View all {count} clients",
+  "Les adresses RdvVisa des clients arrivent déjà seules.": "Clients' RdvVisa addresses already work on their own.",
+  "Serveur non accepté : utilisez son nom complet et le port 993.": "Server not accepted: use its full name and port 993.",
+  "Cette boîte est déjà enregistrée ailleurs. Écrivez à l'administrateur avec un ticket.": "This mailbox is already registered elsewhere. Write to the administrator with a ticket.",
+  "Connectez ici les boîtes de vos clients déjà inscrits. Pour un nouveau client, son adresse RdvVisa suffit.": "Connect the mailboxes of your already registered clients here. For a new client, their RdvVisa address is enough.",
 };

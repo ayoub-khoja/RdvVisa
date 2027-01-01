@@ -86,7 +86,7 @@ describe("vue de l'administrateur", () => {
   it("compte clients, boîtes et rendez-vous par agence", async () => {
     const row = (await listAgencies()).find(({ agency }) => agency.id === a.id)!;
     expect(row).toMatchObject({ clients: 1, mailboxes: 1, toConfirm: 1 });
-    expect((await listMailboxes()).find((box) => box.agencyId === a.id)).toMatchObject({ address: a.address, clients: 1 });
+    expect((await listMailboxes(admin)).find((box) => box.agencyId === a.id)).toMatchObject({ address: a.address, clients: 1 });
   });
 
   it("range les clients par agence pour l'administrateur seulement", async () => {

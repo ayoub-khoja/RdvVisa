@@ -5,36 +5,58 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { msg } from "@/i18n/translate";
 import { protectedAction } from "@/server/action";
+import { limitUses } from "@/server/auth/throttle";
+import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
 import { mailboxes } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 import { dateField, emailField, idField, optionalText, requiredText, timeField } from "@/server/fields";
 import { createClientAddress } from "./addresses";
-import { connectMailbox, disconnectMailbox, readAllMailboxes, readMailbox } from "./direct";
+import { addConnectedMailbox, connectMailbox, disconnectMailbox, readAllMailboxes, readMailbox } from "./direct";
 import { ingestEmail } from "./ingest";
 import { addMailboxes, deleteMailbox } from "./mailboxes";
 import { checkReception } from "./reception";
 import { ignoreEmail, resolveEmail } from "./service";
 
+const HOUR_MS = 3_600_000;
+const accessFields = { host: optionalText(200), port: z.coerce.number(msg("Port non valide.")).int().min(1).max(65535), password: requiredText("Mot de passe d'application") };
+
+/** Chaque essai ouvre une vraie connexion : trop d'essais feraient bloquer RdvVisa par Google. */
+const limitConnections = async (viewer: Viewer) => {
+  if (viewer.role === "agency") await limitUses(`mailbox:${viewer.agencyId}`, { perAddress: 60, total: 60 }, HOUR_MS);
+};
+
+async function firstReading(id: number) {
+  const report = await readMailbox(id);
+  return { message: "Boîte connectée. {count} email(s) TLScontact trouvé(s).", params: { count: report ? report.registered + report.review + report.info : 0 } } as const;
+}
+
+/** L'agence ajoute et connecte sa boîte en une fois ; l'administrateur, lui, ajoute des listes pour n'importe quelle agence. */
+export const addOwnMailboxAction = protectedAction("user", z.object({ ...accessFields, address: emailField }), async (viewer, { address, ...input }) => {
+  if (viewer.role !== "agency") throw new UserError("Choisissez une agence.");
+  await limitConnections(viewer);
+  return firstReading(await addConnectedMailbox(viewer, address, input));
+});
+
 export const connectMailboxAction = protectedAction(
-  "admin",
-  z.object({ id: idField, host: optionalText(200), port: z.coerce.number(msg("Port non valide.")).int().min(1).max(65535), password: requiredText("Mot de passe d'application") }),
-  async (_viewer, { id, ...input }) => {
-    await connectMailbox(id, input);
-    const report = await readMailbox(id);
-    return { message: "Boîte connectée. {count} email(s) TLScontact trouvé(s).", params: { count: report ? report.registered + report.review + report.info : 0 } };
+  "user",
+  z.object({ ...accessFields, id: idField }),
+  async (viewer, { id, ...input }) => {
+    await limitConnections(viewer);
+    await connectMailbox(viewer, id, input);
+    return firstReading(id);
   },
 );
 
-export const readMailboxesAction = protectedAction("admin", z.object({}), async () => {
-  const { registered, review, info } = await readAllMailboxes();
+export const readMailboxesAction = protectedAction("user", z.object({}), async (viewer) => {
+  const { registered, review, info } = await readAllMailboxes(viewer);
   return registered + review + info
     ? { message: "{registered} email(s) enregistré(s), {review} à vérifier.", params: { registered: registered + info, review } }
     : { message: "Aucun nouvel email TLScontact." };
 });
 
-export const disconnectMailboxAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
-  await disconnectMailbox(id);
+export const disconnectMailboxAction = protectedAction("user", z.object({ id: idField }), async (viewer, { id }) => {
+  await disconnectMailbox(viewer, id);
   return { message: "Boîte déconnectée. Son mot de passe est effacé." };
 });
 
@@ -63,8 +85,8 @@ export const addMailboxesAction = protectedAction(
   },
 );
 
-export const deleteMailboxAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
-  await deleteMailbox(id);
+export const deleteMailboxAction = protectedAction("user", z.object({ id: idField }), async (viewer, { id }) => {
+  await deleteMailbox(viewer, id);
   return { message: "Boîte supprimée." };
 });
 

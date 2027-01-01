@@ -80,10 +80,10 @@ async function infoAlerts(): Promise<Alert[]> {
 
 /** Boîte qui ne répond plus : sans elle, un rendez-vous passerait inaperçu. */
 async function silentAlerts(): Promise<Alert[]> {
-  const rows = await getDb().select({ id: mailboxAccess.mailboxId, address: mailboxes.address, since: mailboxAccess.failedSince, error: mailboxAccess.lastError })
+  const rows = await getDb().select({ id: mailboxAccess.mailboxId, address: mailboxes.address, agencyId: mailboxes.agencyId, since: mailboxAccess.failedSince, error: mailboxAccess.lastError })
     .from(mailboxAccess).innerJoin(mailboxes, eq(mailboxes.id, mailboxAccess.mailboxId)).where(isSilent()).all();
   return rows.map((row) => ({
-    key: `box:${row.id}:${row.since?.getTime()}`, tag: `box-${row.id}`, agencyId: null, admin: true, url: "/boites",
+    key: `box:${row.id}:${row.since?.getTime()}`, tag: `box-${row.id}`, agencyId: row.agencyId, admin: true, url: "/boites",
     title: "Une boîte email ne répond plus", body: "{address} : ses nouveaux rendez-vous n'arrivent plus. Reconnectez-la.", params: { address: row.address },
   }));
 }

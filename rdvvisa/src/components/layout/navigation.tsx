@@ -33,7 +33,7 @@ const MENU: Record<Role, { title?: Message; items: Item[] }[]> = {
     { title: "Agences", items: [AGENCIES, PAYMENTS, TICKETS, MAILBOXES] },
     { title: "Système", items: [SETTINGS] },
   ],
-  agency: [{ items: [HOME, APPOINTMENTS, CLIENTS, EMAILS, PAYMENTS, TICKETS, SETTINGS] }],
+  agency: [{ items: [HOME, APPOINTMENTS, CLIENTS, EMAILS, MAILBOXES, PAYMENTS, TICKETS, SETTINGS] }],
 };
 
 /** Téléphone : les pages les plus ouvertes restent sous le pouce, les autres sont dans « Plus ». */

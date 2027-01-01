@@ -1,13 +1,16 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, asc, count, eq, isNull, lt, lte, or } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { ImapFlow, type SearchObject } from "imapflow";
 import { simpleParser, type ParsedMail } from "mailparser";
 import type { Message } from "@/i18n/translate";
+import { CLIENT_MAIL_DOMAIN } from "@/lib/constants";
+import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
 import { mailboxAccess, mailboxes } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 import { decrypt, encrypt } from "@/server/secrets";
+import { getOwnedMailbox } from "./mailboxes";
 import { ingestEmail, type IncomingEmail, type IngestOutcome } from "./ingest";
 
 /** Lecture directe des boîtes existantes (Gmail et autres), sans rien y modifier. */
@@ -35,11 +38,16 @@ const KNOWN_HOSTS: Record<string, string> = {
 };
 /** Microsoft n'accepte plus de mot de passe pour lire ces boîtes. */
 const MICROSOFT = /^(outlook|hotmail|live|msn)\./;
+/** Un nom de domaine complet, terminé par des lettres : ni adresse IP, ni nom réservé aux réseaux internes. */
+const PUBLIC_HOST = /^(?=.{4,253}$)(?!.*\.(?:local|internal|localhost|lan|home|corp)$)(?:[a-z0-9-]+\.)+[a-z]{2,}$/;
 
 const inMs = (ms: number) => new Date(Date.now() + ms);
 const byId = (id: number) => eq(mailboxAccess.mailboxId, id);
 
-export const countConnected = async () => (await getDb().select({ value: count() }).from(mailboxAccess).get())?.value ?? 0;
+/** Boîtes connectées que cette personne peut voir. */
+const visibleTo = (viewer: Viewer) => inArray(mailboxAccess.mailboxId, getDb().select({ id: mailboxes.id }).from(mailboxes).where(scopeTo(viewer, mailboxes.agencyId)));
+
+export const countConnected = async (viewer: Viewer) => (await getDb().select({ value: count() }).from(mailboxAccess).where(visibleTo(viewer)).get())?.value ?? 0;
 
 function connect({ host, port, username, password }: Login) {
   const secure = port !== 143;
@@ -63,18 +71,20 @@ function readableError(error: unknown): Message {
   return "La boîte n'a pas pu être lue.";
 }
 
-/** Vérifie l'accès avant de l'enregistrer. Reconnecter une boîte reprend la lecture où elle s'était arrêtée. */
-export async function connectMailbox(id: number, input: { host: string; port: number; password: string }) {
-  const db = getDb();
-  const box = await db.select().from(mailboxes).where(eq(mailboxes.id, id)).get();
-  if (!box) throw new UserError("Boîte introuvable.");
-  const domain = box.address.split("@")[1]!;
+type AccessInput = { host: string; port: number; password: string };
+
+/** Ouvre la boîte une première fois : un accès faux n'est jamais enregistré. */
+async function checkAccess(viewer: Viewer, address: string, input: AccessInput) {
+  const domain = address.split("@")[1]!;
+  if (domain === CLIENT_MAIL_DOMAIN) throw new UserError("Les adresses RdvVisa des clients arrivent déjà seules.");
   if (!input.host && MICROSOFT.test(domain)) throw new UserError("Microsoft ne permet plus cette connexion pour Outlook et Hotmail. Transférez plutôt ces emails vers l'adresse RdvVisa du client.");
-  const host = input.host || KNOWN_HOSTS[domain];
+  const host = (input.host || KNOWN_HOSTS[domain] || "").toLowerCase();
   if (!host) throw new UserError("Indiquez le serveur IMAP de cette messagerie.");
+  // Une agence choisit le serveur : seulement un nom public, en connexion chiffrée, jamais une machine interne.
+  if (viewer.role === "agency" && (input.port !== 993 || !PUBLIC_HOST.test(host))) throw new UserError("Serveur non accepté : utilisez son nom complet et le port 993.");
   // Google affiche son mot de passe d'application en quatre groupes séparés par des espaces.
   const password = host === "imap.gmail.com" ? input.password.replace(/\s/g, "") : input.password;
-  const client = connect({ host, port: input.port, username: box.address, password });
+  const client = connect({ host, port: input.port, username: address, password });
   try {
     await client.connect();
     await client.logout();
@@ -82,11 +92,34 @@ export async function connectMailbox(id: number, input: { host: string; port: nu
     client.close();
     throw new UserError(readableError(error));
   }
-  const values = { host, port: input.port, passwordEncrypted: encrypt(password), lastError: null, refused: false, failedSince: null, nextReadAt: new Date(), lockedUntil: null };
+  return { host, port: input.port, passwordEncrypted: encrypt(password), lastError: null, refused: false, failedSince: null, nextReadAt: new Date(), lockedUntil: null };
+}
+
+/** Reconnecter une boîte reprend la lecture où elle s'était arrêtée. */
+export async function connectMailbox(viewer: Viewer, id: number, input: AccessInput) {
+  const db = getDb();
+  const box = await getOwnedMailbox(db, viewer, id);
+  const values = await checkAccess(viewer, box.address, input);
   await db.insert(mailboxAccess).values({ mailboxId: id, positions: {}, ...values }).onConflictDoUpdate({ target: mailboxAccess.mailboxId, set: values }).run();
 }
 
-export const disconnectMailbox = (id: number) => getDb().delete(mailboxAccess).where(byId(id)).run();
+/** Ajoute et connecte une boîte en une fois. Le mot de passe prouve que l'adresse est bien à cette agence. */
+export async function addConnectedMailbox(viewer: Extract<Viewer, { role: "agency" }>, address: string, input: AccessInput) {
+  const values = await checkAccess(viewer, address, input);
+  return getDb().transaction(async (tx) => {
+    await tx.insert(mailboxes).values({ agencyId: viewer.agencyId, address }).onConflictDoNothing().run();
+    const box = await tx.select({ id: mailboxes.id, agencyId: mailboxes.agencyId }).from(mailboxes).where(eq(mailboxes.address, address)).get();
+    if (box?.agencyId !== viewer.agencyId) throw new UserError("Cette boîte est déjà enregistrée ailleurs. Écrivez à l'administrateur avec un ticket.");
+    await tx.insert(mailboxAccess).values({ mailboxId: box.id, positions: {}, ...values }).onConflictDoUpdate({ target: mailboxAccess.mailboxId, set: values }).run();
+    return box.id;
+  });
+}
+
+export async function disconnectMailbox(viewer: Viewer, id: number) {
+  const db = getDb();
+  await getOwnedMailbox(db, viewer, id);
+  await db.delete(mailboxAccess).where(byId(id)).run();
+}
 
 /** Le serveur de la boîte note lui-même, tout en haut, si l'expéditeur affiché est vrai. */
 function isForged(mail: ParsedMail, isJunk: boolean) {
@@ -172,11 +205,11 @@ export async function readMailbox(id: number): Promise<ReadReport | null> {
   }
 }
 
-/** Lit les boîtes dont c'est le tour, la plus en retard d'abord, quelques-unes à la fois. */
-export async function readDueMailboxes() {
+/** Lit les boîtes dont c'est le tour, la plus en retard d'abord, quelques-unes à la fois. Sans `viewer` : celles de tout le monde. */
+export async function readDueMailboxes(viewer?: Viewer) {
   const stopAt = Date.now() + START_MS;
   const due = await getDb().select({ id: mailboxAccess.mailboxId }).from(mailboxAccess)
-    .where(lte(mailboxAccess.nextReadAt, new Date())).orderBy(asc(mailboxAccess.nextReadAt)).all();
+    .where(and(lte(mailboxAccess.nextReadAt, new Date()), viewer && visibleTo(viewer))).orderBy(asc(mailboxAccess.nextReadAt)).all();
   const total: ReadReport = { registered: 0, review: 0, info: 0, skipped: 0, duplicate: 0 };
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let next = due.shift(); next && Date.now() < stopAt; next = due.shift()) {
@@ -187,8 +220,8 @@ export async function readDueMailboxes() {
   return total;
 }
 
-/** Lecture demandée à la main : toutes les boîtes, sauf celles dont le mot de passe est refusé. */
-export async function readAllMailboxes() {
-  await getDb().update(mailboxAccess).set({ nextReadAt: new Date() }).where(eq(mailboxAccess.refused, false)).run();
-  return readDueMailboxes();
+/** Lecture demandée à la main : toutes ses boîtes, sauf celles dont le mot de passe est refusé. */
+export async function readAllMailboxes(viewer: Viewer) {
+  await getDb().update(mailboxAccess).set({ nextReadAt: new Date() }).where(and(eq(mailboxAccess.refused, false), visibleTo(viewer))).run();
+  return readDueMailboxes(viewer);
 }

@@ -79,7 +79,7 @@ describe("adresse d'un client", () => {
   });
 
   it("ne se mélange pas aux boîtes partagées", async () => {
-    expect((await listMailboxes()).map((box) => box.address)).not.toContain(address);
+    expect((await listMailboxes(admin)).map((box) => box.address)).not.toContain(address);
     expect((await mailboxOptions(a.viewer)).map((box) => box.address)).toEqual([a.address]);
   });
 });

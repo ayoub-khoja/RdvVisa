@@ -30,7 +30,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
   const status = params.oneOf("statut", STATUSES) ?? "review";
   const { rows, total } = await listEmails(viewer, { status, page: params.page });
   const counters = await getCounters(viewer);
-  const connected = isAdmin ? await countConnected() : 0;
+  const connected = await countConnected(viewer);
   const boxes = await mailboxOptions(viewer);
 
   return (
@@ -48,7 +48,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
         )}
         {connected > 0 && <ActionButton action={readMailboxesAction}>{t("Chercher les nouveaux emails")}</ActionButton>}
       </PageHeader>
-      {isAdmin && !connected && !isReceptionReady() && (
+      {!connected && !isReceptionReady() && (
         <p className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning">{t("Aucune boîte n'est connectée : les emails n'arrivent pas encore seuls.")}{" "}<Link href="/boites" className="font-semibold underline">{t("Connecter une boîte")}</Link></p>
       )}
       {counters.silentBoxes > 0 && <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-danger">{t("{count} boîte(s) ne répondent plus.", { count: counters.silentBoxes })}{" "}<Link href="/boites" className="font-semibold underline">{t("Voir les boîtes")}</Link></p>}

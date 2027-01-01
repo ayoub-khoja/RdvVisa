@@ -63,6 +63,8 @@ RdvVisa lit directement chaque boîte, sans transfert et sans rien y modifier. C
 2. Ouvrez **myaccount.google.com/apppasswords** et créez un mot de passe d'application nommé `RdvVisa`.
 3. Dans RdvVisa, **Boîtes email**, **Connecter** : collez les 16 lettres. Elles sont enregistrées chiffrées.
 
+Chaque agence peut faire la même chose dans son espace, avec ses propres boîtes : elle ne donne aucun mot de passe à l'administrateur.
+
 Changer le mot de passe du compte Google annule celui de l'application. RdvVisa prévient quand une boîte ne répond plus :
 **Reconnecter** avec un nouveau mot de passe d'application, et la lecture reprend où elle s'était arrêtée.
 Outlook et Hotmail n'acceptent plus cette connexion : transférez leurs emails vers l'adresse RdvVisa du client.

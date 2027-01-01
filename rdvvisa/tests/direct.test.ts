@@ -7,8 +7,8 @@ import { getDb } from "@/server/db";
 import { mailboxAccess } from "@/server/db/schema";
 import { getClient } from "@/server/modules/clients/service";
 import { getCounters } from "@/server/modules/dashboard/service";
-import { connectMailbox, readDueMailboxes, readMailbox } from "@/server/modules/mail/direct";
-import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
+import { addConnectedMailbox, connectMailbox, countConnected, disconnectMailbox, readAllMailboxes, readDueMailboxes, readMailbox } from "@/server/modules/mail/direct";
+import { addMailboxes, deleteMailbox, listMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { listEmails } from "@/server/modules/mail/service";
 import { makeAdmin, makeAgency, makeClient } from "./helpers";
 
@@ -59,6 +59,7 @@ function put(folder: string, subject: string, body: string, { from = "no-reply@t
 
 let admin: Viewer;
 let a: Awaited<ReturnType<typeof makeAgency>>;
+let b: Awaited<ReturnType<typeof makeAgency>>;
 let box: number;
 const access = async () => (await getDb().select().from(mailboxAccess).where(eq(mailboxAccess.mailboxId, box)).get())!;
 const set = (values: Partial<typeof mailboxAccess.$inferInsert>) => getDb().update(mailboxAccess).set(values).where(eq(mailboxAccess.mailboxId, box)).run();
@@ -67,6 +68,7 @@ beforeAll(async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   admin = await makeAdmin();
   a = await makeAgency("alpha");
+  b = await makeAgency("beta");
   await addMailboxes(a.id, ["visa@gmail.com", "visa@hotmail.com"]);
   box = (await mailboxOptions(a.viewer)).find(({ address }) => address === "visa@gmail.com")!.id;
 });
@@ -74,15 +76,15 @@ beforeEach(() => { server.fetched = []; server.down = false; });
 
 describe("connexion directe d'une boîte", () => {
   it("refuse un mauvais mot de passe sans rien enregistrer, et explique le cas de Microsoft", async () => {
-    await expect(connectMailbox(box, { host: "", port: 993, password: "faux" })).rejects.toThrow("Connexion refusée");
+    await expect(connectMailbox(admin, box, { host: "", port: 993, password: "faux" })).rejects.toThrow("Connexion refusée");
     expect(await access()).toBeUndefined();
     const other = (await mailboxOptions(a.viewer)).find(({ address }) => address === "visa@hotmail.com")!.id;
-    await expect(connectMailbox(other, { host: "", port: 993, password: "x" })).rejects.toThrow("Microsoft");
-    await expect(connectMailbox(a.mailboxId, { host: "", port: 993, password: "x" })).rejects.toThrow("serveur IMAP");
+    await expect(connectMailbox(admin, other, { host: "", port: 993, password: "x" })).rejects.toThrow("Microsoft");
+    await expect(connectMailbox(admin, a.mailboxId, { host: "", port: 993, password: "x" })).rejects.toThrow("serveur IMAP");
   });
 
   it("accepte le mot de passe copié chez Google et le garde chiffré", async () => {
-    await connectMailbox(box, { host: "", port: 993, password: "abcd efgh ijkl mnop" });
+    await connectMailbox(admin, box, { host: "", port: 993, password: "abcd efgh ijkl mnop" });
     expect(await access()).toMatchObject({ host: "imap.gmail.com" });
     expect((await access()).passwordEncrypted).not.toContain("abcd");
   });
@@ -129,7 +131,8 @@ describe("connexion directe d'une boîte", () => {
     expect((await getCounters(admin)).silentBoxes).toBe(0); // Une coupure courte ne dérange personne.
     await set({ failedSince: new Date(Date.now() - 11 * 60_000) });
     expect((await getCounters(admin)).silentBoxes).toBe(1);
-    expect((await getCounters(a.viewer)).silentBoxes).toBe(0);
+    expect((await getCounters(a.viewer)).silentBoxes).toBe(1);
+    expect((await getCounters(b.viewer)).silentBoxes).toBe(0);
     const missed = put("INBOX", "Activation de votre compte TLScontact", "code 777888");
     server.down = false;
     expect(await readMailbox(box)).toMatchObject({ info: 1 });
@@ -142,8 +145,40 @@ describe("connexion directe d'une boîte", () => {
     await readMailbox(box);
     expect((await getCounters(admin)).silentBoxes).toBe(1);
     expect((await access()).nextReadAt.getTime()).toBeGreaterThan(Date.now() + 25 * 60_000);
-    await connectMailbox(box, { host: "", port: 993, password: "autre" });
+    await connectMailbox(admin, box, { host: "", port: 993, password: "autre" });
     expect((await getCounters(admin)).silentBoxes).toBe(0);
     expect(Object.keys((await access()).positions)).toEqual(["INBOX", "[Gmail]/Spam"]);
+  });
+
+  it("laisse une agence connecter ses boîtes, et seulement les siennes", async () => {
+    const good = { host: "", port: 993, password: "autre" };
+    if (b.viewer.role !== "agency") throw new Error("agence attendue");
+    await expect(connectMailbox(b.viewer, box, good)).rejects.toThrow("introuvable");
+    await expect(disconnectMailbox(b.viewer, box)).rejects.toThrow("introuvable");
+    await expect(deleteMailbox(b.viewer, a.mailboxId)).rejects.toThrow("introuvable");
+    expect((await listMailboxes(b.viewer)).map(({ address }) => address)).toEqual([b.address]);
+
+    // Une adresse sans le bon mot de passe n'est pas enregistrée, ni celle d'une autre agence.
+    await expect(addConnectedMailbox(b.viewer, "beta@gmail.com", { ...good, password: "faux" })).rejects.toThrow("refusée");
+    await expect(addConnectedMailbox(b.viewer, "visa@gmail.com", good)).rejects.toThrow("ailleurs");
+    await expect(addConnectedMailbox(b.viewer, "x@mail.rdvvisa.app", good)).rejects.toThrow("déjà seules");
+    expect(await listMailboxes(b.viewer)).toHaveLength(1);
+
+    const own = await addConnectedMailbox(b.viewer, "beta@gmail.com", good);
+    expect(await countConnected(b.viewer)).toBe(1);
+    expect(await countConnected(admin)).toBe(2);
+    server.logins = 0;
+    await readAllMailboxes(b.viewer);
+    expect(server.logins).toBe(1);
+    await disconnectMailbox(b.viewer, own);
+    expect(await countConnected(b.viewer)).toBe(0);
+    expect(await countConnected(a.viewer)).toBe(1);
+  });
+
+  it("refuse à une agence un serveur interne ou sans chiffrement", async () => {
+    for (const [host, port] of [["127.0.0.1", 993], ["169.254.169.254", 993], ["localhost", 993], ["db.internal", 993], ["[::1]", 993], ["imap.exemple.com", 143]] as const) {
+      await expect(connectMailbox(a.viewer, box, { host, port, password: "autre" })).rejects.toThrow("Serveur non accepté");
+    }
+    await connectMailbox(a.viewer, box, { host: "imap.exemple.com", port: 993, password: "autre" });
   });
 });
