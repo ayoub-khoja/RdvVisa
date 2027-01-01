@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { PAGE_SIZE, type EmailStatus } from "@/lib/constants";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
@@ -8,10 +8,15 @@ import { UserError } from "@/server/errors";
 import { registerAppointment, URGENT_MS, type Slot } from "@/server/modules/appointments/service";
 import { getOwnedClient } from "@/server/modules/clients/service";
 import { candidateClients, findClients } from "./ingest";
-import { findCode, parseEmail } from "./parser";
+import { findAccountLink, findCode, isAccountEmail, parseEmail } from "./parser";
 import { toIsoDate } from "@/lib/dates";
 
-// L'agence d'un email est celle de sa boîte. Sans boîte connue, seul l'administrateur le voit.
+/** Un nouveau lien ou code reste affiché sur les pages ouvertes pendant ce temps. */
+const FRESH_MS = 2 * 3_600_000;
+
+/** L'agence d'un email est celle de sa boîte. L'administrateur ne lit que ceux qui n'ont aucune agence cliente. */
+const visibleTo = (viewer: Viewer) => (viewer.role === "admin" ? or(isNull(mailboxes.agencyId), eq(agencies.isInternal, true)) : scopeTo(viewer, mailboxes.agencyId));
+
 const ownedEmail = (db: DbOrTx, viewer: Viewer, id: number) =>
   db.select({ email: emails, mailbox: mailboxes.address, agencyId: mailboxes.agencyId, agency: agencies.name, ownerId: clientAddresses.clientId, owner: clients.fullName })
     .from(emails)
@@ -19,11 +24,11 @@ const ownedEmail = (db: DbOrTx, viewer: Viewer, id: number) =>
     .leftJoin(agencies, eq(agencies.id, mailboxes.agencyId))
     .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, emails.mailboxId))
     .leftJoin(clients, eq(clients.id, clientAddresses.clientId))
-    .where(and(eq(emails.id, id), scopeTo(viewer, mailboxes.agencyId))).get();
+    .where(and(eq(emails.id, id), visibleTo(viewer))).get();
 
 export async function listEmails(viewer: Viewer, { status, page = 1 }: { status?: EmailStatus; page?: number }) {
   const db = getDb();
-  const where = and(scopeTo(viewer, mailboxes.agencyId), status ? eq(emails.status, status) : undefined);
+  const where = and(visibleTo(viewer), status ? eq(emails.status, status) : undefined);
   const rows = await db.select({
     id: emails.id, subject: emails.subject, sender: emails.sender, receivedAt: emails.receivedAt, status: emails.status,
     reason: emails.reason, foundDate: emails.foundDate, foundTime: emails.foundTime, mailbox: mailboxes.address, agency: agencies.name,
@@ -32,7 +37,7 @@ export async function listEmails(viewer: Viewer, { status, page = 1 }: { status?
     .leftJoin(agencies, eq(agencies.id, mailboxes.agencyId))
     .where(where).orderBy(desc(emails.receivedAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE).all();
   const total = (await db.select({ value: count() }).from(emails)
-    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId)).where(where).get())?.value ?? 0;
+    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId)).leftJoin(agencies, eq(agencies.id, mailboxes.agencyId)).where(where).get())?.value ?? 0;
   return { rows, total };
 }
 
@@ -45,6 +50,21 @@ export function urgentEmails(viewer: Viewer, limit: number) {
     .where(and(eq(emails.status, "review"), gt(emails.receivedAt, new Date(Date.now() - URGENT_MS)), scopeTo(viewer, mailboxes.agencyId)))
     .orderBy(asc(emails.receivedAt)).limit(limit).all();
 }
+
+/** Liens d'activation et codes qui viennent d'arriver, pour les pages ouvertes de l'agence. */
+export async function freshAccountEmails(viewer: Viewer) {
+  if (viewer.role === "admin") return [];
+  const rows = await getDb().select({ id: emails.id, subject: emails.subject, body: emails.body, client: clients.fullName, address: mailboxes.address }).from(emails)
+    .innerJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, emails.mailboxId))
+    .leftJoin(clients, eq(clients.id, clientAddresses.clientId))
+    .where(and(eq(emails.status, "info"), gt(emails.receivedAt, new Date(Date.now() - FRESH_MS)), eq(mailboxes.agencyId, viewer.agencyId)))
+    .orderBy(desc(emails.id)).limit(5).all();
+  return rows.map(({ body, client, address, ...row }) => ({ ...row, client: client ?? address, code: findCode(row.subject, body), link: findAccountLink(body), account: isAccountEmail(row.subject, body) }))
+    .filter((row) => row.account || row.code || row.link);
+}
+
+export type AccountEmail = Awaited<ReturnType<typeof freshAccountEmails>>[number];
 
 /** Emails d'un client : son adresse, sa boîte s'il est seul à l'utiliser, et ceux qui ont donné ses rendez-vous. */
 export async function clientEmails(viewer: Viewer, clientId: number, limit: number) {
@@ -63,7 +83,7 @@ export async function clientEmails(viewer: Viewer, clientId: number, limit: numb
   }).from(emails)
     .where(or(boxes.length ? inArray(emails.mailboxId, boxes) : undefined, ids.length ? inArray(emails.id, ids) : undefined))
     .orderBy(desc(emails.receivedAt)).limit(limit).all();
-  return rows.map(({ body, ...row }) => ({ ...row, code: row.status === "info" ? findCode(row.subject, body) : null }));
+  return rows.map(({ body, ...row }) => ({ ...row, code: row.status === "info" ? findCode(row.subject, body) : null, link: row.status === "info" ? findAccountLink(body) : null }));
 }
 
 /** Email complet, avec les clients probables recalculés sur les données actuelles. */
@@ -78,7 +98,7 @@ export async function getEmail(viewer: Viewer, id: number) {
   const suggestions = email.status === "review"
     ? findClients(`${email.subject}\n${email.body}`, parsed.reference, email.mailboxId, row.ownerId, await candidateClients(db, row.agencyId ?? undefined)).clients
     : [];
-  return { ...row, linked, center: parsed.center, code: email.status === "info" ? findCode(email.subject, email.body) : null, suggestedIds: suggestions.map((client) => client.id) };
+  return { ...row, linked, center: parsed.center, code: email.status === "info" ? findCode(email.subject, email.body) : null, link: findAccountLink(email.body), suggestedIds: suggestions.map((client) => client.id) };
 }
 
 export async function resolveEmail(viewer: Viewer, id: number, clientIds: number[], slot: Slot) {

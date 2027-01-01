@@ -1,15 +1,14 @@
 import { Mailbox } from "lucide-react";
-import { AgencySelect } from "@/components/forms/agency-select";
+import { redirect } from "next/navigation";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
-import { PasswordField, TextArea, TextField } from "@/components/ui/fields";
+import { PasswordField, TextField } from "@/components/ui/fields";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState, PageHeader, Panel, Table } from "@/components/ui/page";
 import { rich } from "@/i18n/rich";
 import { getI18n, pageTitle } from "@/i18n/server";
 import { requireUser } from "@/server/auth/session";
-import { agencyOptions } from "@/server/modules/agencies/service";
-import { addMailboxesAction, addOwnMailboxAction, connectMailboxAction, deleteMailboxAction, disconnectMailboxAction, readMailboxesAction } from "@/server/modules/mail/actions";
+import { addOwnMailboxAction, connectMailboxAction, deleteMailboxAction, disconnectMailboxAction, readMailboxesAction } from "@/server/modules/mail/actions";
 import { listMailboxes } from "@/server/modules/mail/mailboxes";
 
 export const generateMetadata = pageTitle("Boîtes email");
@@ -21,33 +20,27 @@ const APP_PASSWORDS = "https://myaccount.google.com/apppasswords";
 export default async function MailboxesPage() {
   const { t, stored, formatDateTime } = await getI18n();
   const viewer = await requireUser();
-  const isAdmin = viewer.role === "admin";
-  const agencies = isAdmin ? await agencyOptions() : [];
+  // Chaque agence s'occupe de ses boîtes. L'administrateur confie les siennes depuis la page Clients.
+  if (viewer.role === "admin") redirect("/clients");
   const rows = await listMailboxes(viewer);
   return (
     <>
       <PageHeader title={t("Boîtes email")} description={t("Les adresses déjà utilisées sur TLScontact. Connectez-les une fois : RdvVisa y cherche les emails TLScontact toutes les 2 minutes, sans rien modifier.")}>
         {rows.some((row) => row.connected) && <ActionButton variant="secondary" action={readMailboxesAction}>{t("Lire maintenant")}</ActionButton>}
-        {isAdmin ? <Modal trigger={t("Ajouter des boîtes")} title={t("Ajouter des boîtes email")}>
-          <ActionForm action={addMailboxesAction}>
-            <AgencySelect agencies={agencies} defaultValue={agencies[0]?.id} />
-            <TextArea label={t("Adresses")} name="addresses" rows={8} hint={t("Collez toutes les adresses d'un coup, une par ligne.")} />
-            <div><SubmitButton>{t("Ajouter")}</SubmitButton></div>
-          </ActionForm>
-        </Modal> : <Modal trigger={t("Connecter une boîte")} title={t("Connecter une boîte")}>
+        <Modal trigger={t("Connecter une boîte")} title={t("Connecter une boîte")}>
           <ActionForm action={addOwnMailboxAction}>
             <TextField label={t("Adresse email")} name="address" type="email" placeholder="agence@gmail.com" />
             <AccessFields />
             <div><SubmitButton>{t("Connecter la boîte")}</SubmitButton></div>
           </ActionForm>
-        </Modal>}
+        </Modal>
       </PageHeader>
       <Panel flush>
         {rows.length ? (
           <Table head={[t("Adresse"), t("Clients"), t("Dernier email"), t("État"), ""]}>
             {rows.map((row) => (
               <tr key={row.id}>
-                <td><span className="font-semibold">{row.address}</span>{isAdmin && <span className="block text-sm text-ink-soft">{stored(row.agency)}</span>}</td><td>{row.clients ?? 0}</td>
+                <td><span className="font-semibold">{row.address}</span></td><td>{row.clients ?? 0}</td>
                 <td className="whitespace-nowrap">{row.lastEmailAt ? formatDateTime(row.lastEmailAt) : <span className="text-ink-soft">{t("Jamais reçu")}</span>}</td>
                 <td className="min-w-44">
                   {!row.connected ? <Badge label="Pas connectée" tone="muted" /> : row.lastError
@@ -70,7 +63,7 @@ export default async function MailboxesPage() {
               </tr>
             ))}
           </Table>
-        ) : <EmptyState icon={Mailbox} title={t("Aucune boîte enregistrée")}><p>{isAdmin ? t("Ajoutez vos adresses : elles permettent de savoir à quelle agence appartient chaque email.") : t("Connectez ici les boîtes de vos clients déjà inscrits. Pour un nouveau client, son adresse RdvVisa suffit.")}</p></EmptyState>}
+        ) : <EmptyState icon={Mailbox} title={t("Aucune boîte enregistrée")}><p>{t("Connectez ici les boîtes de vos clients déjà inscrits. Pour un nouveau client, son adresse RdvVisa suffit.")}</p></EmptyState>}
       </Panel>
     </>
   );

@@ -43,3 +43,21 @@ describe("lecture d'un email de rendez-vous", () => {
     expect(read("Référence du dossier : TUN-2027/88\nCentre de dépôt : Tunis Lac\nRDV 10/02/2027")).toMatchObject({ reference: "TUN-2027/88", center: "Tunis Lac" });
   });
 });
+
+it("lit la date dans le tableau d'une vraie confirmation TLScontact", () => {
+  const body = `Dear applicant,
+
+Your appointment at the TLScontact visa centre is confirmed for:
+
+Applicant ID Surname Given Name Passport Number Application Type Appointment Date
+1234567 TEST SAMI X123456 Short stay Tourism (less than 90 days) 2027-03-16 13:00
+
+Complete the online application form and save it successfully within 15 days of account creation.
+All duplicate appointments booked by the same individual will be cancelled without exception.
+You do not attend your scheduled appointment or arrive more than 15 minutes late`;
+  expect(parseEmail("TLScontact - Your appointment has been confirmed", body, "2027-03-01")).toMatchObject({ date: "2027-03-16", time: "13:00", issue: null });
+});
+
+it("ne prend pas l'expiration d'un lien pour un rendez-vous", () => {
+  expect(parseEmail("TLScontact", "Ce lien expire le 03/01/2027.", "2027-01-02")).toMatchObject({ date: null, issue: "no_date" });
+});

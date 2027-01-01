@@ -41,7 +41,7 @@ Si le site affiche « Il reste un réglage à faire », il indique les variables
 2. Avec une sauvegarde : ouvrez « J'ai déjà des données à reprendre » et choisissez le fichier `.rdvvisa`.
    Vous gardez le même email et le même mot de passe. Les agences d'exemple ne sont pas reprises.
    Sans sauvegarde : créez votre compte.
-3. Dans **Boîtes email**, connectez vos boîtes, même si elles l'étaient déjà sur le PC.
+3. Chaque agence connecte ses boîtes dans **Boîtes email**, même si elles l'étaient déjà sur le PC.
 
 Ensuite, travaillez seulement en ligne : la version du PC garde sa propre base, séparée.
 
@@ -57,13 +57,13 @@ publication : il faudrait remettre `"0 6 * * *"` dans `vercel.json`, et un rende
 
 ## Connecter les boîtes Gmail actuelles
 
-RdvVisa lit directement chaque boîte, sans transfert et sans rien y modifier. Commencez par une seule.
+RdvVisa lit directement chaque boîte, sans transfert et sans rien y modifier. Cela se fait dans l'espace de l'agence. Commencez par une seule.
 
 1. Connectez-vous au compte Google de la boîte et activez la **validation en deux étapes**.
 2. Ouvrez **myaccount.google.com/apppasswords** et créez un mot de passe d'application nommé `RdvVisa`.
 3. Dans RdvVisa, **Boîtes email**, **Connecter** : collez les 16 lettres. Elles sont enregistrées chiffrées.
 
-Chaque agence peut faire la même chose dans son espace, avec ses propres boîtes : elle ne donne aucun mot de passe à l'administrateur.
+L'agence ne donne aucun mot de passe à l'administrateur.
 
 Changer le mot de passe du compte Google annule celui de l'application. RdvVisa prévient quand une boîte ne répond plus :
 **Reconnecter** avec un nouveau mot de passe d'application, et la lecture reprend où elle s'était arrêtée.

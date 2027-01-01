@@ -73,7 +73,7 @@ export function ingestEmail(incoming: IncomingEmail): Promise<IngestOutcome> {
         : undefined;
       if ((source?.at ?? current.createdAt) > incoming.receivedAt) outdated = true;
     }
-    const info = !related || (box !== null && parsed.issue === "no_date" && isAccountEmail(incoming.subject));
+    const info = !related || (box !== null && parsed.issue === "no_date" && isAccountEmail(incoming.subject, incoming.body));
     const reason: ReviewReason | null = info ? null :
       (!trusted && "sender") || (!box && "unknown_mailbox") || parsed.issue || match.reason || (outdated && "older_email") || null;
 

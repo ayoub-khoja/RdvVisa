@@ -1,5 +1,6 @@
 import { Inbox } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { SelectField, TextArea, TextField } from "@/components/ui/fields";
@@ -29,13 +30,15 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
   const params = await readParams(searchParams);
   const status = params.oneOf("statut", STATUSES) ?? "review";
   const { rows, total } = await listEmails(viewer, { status, page: params.page });
+  // L'administrateur n'a ici que les emails sans agence. Sans eux, la page n'existe pas pour lui.
+  if (isAdmin && !(await listEmails(viewer, {})).total) redirect("/tableau-de-bord");
   const counters = await getCounters(viewer);
   const connected = await countConnected(viewer);
-  const boxes = await mailboxOptions(viewer);
+  const boxes = isAdmin ? [] : await mailboxOptions(viewer);
 
   return (
     <>
-      <PageHeader title={t("Emails reçus")} description={t("RdvVisa enregistre seul les emails clairs. Ceux qui laissent un doute attendent votre vérification.")}>
+      <PageHeader title={isAdmin ? t("Emails sans agence") : t("Emails reçus")} description={isAdmin ? t("Ces emails n'appartiennent à aucune agence. Ceux des agences arrivent seulement chez elles.") : t("RdvVisa enregistre seul les emails clairs. Ceux qui laissent un doute attendent votre vérification.")}>
         {boxes.length > 0 && (
           <Modal variant="secondary" trigger={t("Coller un email")} title={t("Ajouter un email à la main")}>
             <ActionForm action={pasteEmailAction}>
@@ -46,9 +49,9 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
             </ActionForm>
           </Modal>
         )}
-        {connected > 0 && <ActionButton action={readMailboxesAction}>{t("Chercher les nouveaux emails")}</ActionButton>}
+        {!isAdmin && connected > 0 && <ActionButton action={readMailboxesAction}>{t("Chercher les nouveaux emails")}</ActionButton>}
       </PageHeader>
-      {!connected && !isReceptionReady() && (
+      {!isAdmin && !connected && !isReceptionReady() && (
         <p className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning">{t("Aucune boîte n'est connectée : les emails n'arrivent pas encore seuls.")}{" "}<Link href="/boites" className="font-semibold underline">{t("Connecter une boîte")}</Link></p>
       )}
       {counters.silentBoxes > 0 && <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-danger">{t("{count} boîte(s) ne répondent plus.", { count: counters.silentBoxes })}{" "}<Link href="/boites" className="font-semibold underline">{t("Voir les boîtes")}</Link></p>}

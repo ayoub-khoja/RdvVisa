@@ -42,8 +42,8 @@ export default async function SettingsPage() {
           </Panel>
         )}
         <div className="grid gap-6">
-          <Panel title={t("Notifications")}><NotificationSettings publicKey={await getPublicKey()} enabled={await isThisDeviceOn(viewer.userId)} /></Panel>
-          <Panel title={t("Alarme sonore")}><AlarmSettings /></Panel>
+          <Panel title={t("Notifications")}><NotificationSettings publicKey={await getPublicKey()} enabled={await isThisDeviceOn(viewer.userId)} role={viewer.role} /></Panel>
+          {!isAdmin && <Panel title={t("Alarme sonore")}><AlarmSettings /></Panel>}
           {isAdmin && (
             <Panel title={t("Paiement des rendez-vous")}>
               <ActionForm action={setPaymentDelayAction}>

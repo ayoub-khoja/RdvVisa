@@ -100,7 +100,7 @@ export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
             <AppointmentList rows={following} showAgency={false} />
           </Panel>
         )}
-        <Waitlists rows={waitlists} showAgency={false} />
+        <Waitlists rows={waitlists} />
       </div>
     </>
   );

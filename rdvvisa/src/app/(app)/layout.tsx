@@ -11,6 +11,7 @@ import { requireUser } from "@/server/auth/session";
 import type { Viewer } from "@/server/auth/viewer";
 import { logoutAction } from "@/server/modules/account/actions";
 import { getCounters } from "@/server/modules/dashboard/service";
+import { freshAccountEmails } from "@/server/modules/mail/service";
 import { pendingAlarms } from "@/server/modules/push/alerts";
 
 /** Même structure pour tous : menu à gauche, ou barre en bas sur téléphone. Vert pour l'administrateur, bleu pour une agence. */
@@ -19,7 +20,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const { t } = i18n;
   const viewer = await requireUser();
   if (viewer.mustChangePassword) redirect("/nouveau-mot-de-passe");
-  const [counters, alarms] = await Promise.all([getCounters(viewer), pendingAlarms(viewer, i18n)]);
+  const [counters, alarms, emails] = await Promise.all([getCounters(viewer), pendingAlarms(viewer, i18n), freshAccountEmails(viewer)]);
   const space = viewer.role === "admin"
     ? <p className="inline-flex items-center gap-1.5 rounded-md bg-gold px-2 py-0.5 text-sm font-semibold text-brand-950"><ShieldCheck size={15} aria-hidden="true" />{t("Administration")}</p>
     : <div className="min-w-0 leading-tight"><p title={viewer.agencyName} className="truncate font-semibold lg:line-clamp-3 lg:break-words lg:whitespace-normal">{viewer.agencyName}</p><p className={`text-sm text-brand-100 ${viewer.agencyLogo ? "hidden lg:block" : ""}`}>{t("Espace agence")}</p></div>;
@@ -38,7 +39,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </aside>
       <div className="min-w-0">
         <main id="contenu" className="mx-auto w-full max-w-7xl px-4 pt-6 pb-28 sm:px-8 sm:pt-9 lg:pb-9">{children}</main>
-        <LiveUpdates counters={counters} alarms={alarms} />
+        <LiveUpdates counters={counters} alarms={alarms} emails={emails} />
       </div>
       <BottomNavigation role={viewer.role} counters={counters} account={<><LanguageTabs /><Account viewer={viewer} /></>} />
     </div>

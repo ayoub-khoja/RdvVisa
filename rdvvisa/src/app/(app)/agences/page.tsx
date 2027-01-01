@@ -15,7 +15,8 @@ export const generateMetadata = pageTitle("Agences");
 export default async function AgenciesPage() {
   const { t, stored, formatMoney } = await getI18n();
   await requireAdmin();
-  const [requests, agencies] = await Promise.all([listRequests(), listAgencies()]);
+  const [requests, all] = await Promise.all([listRequests(), listAgencies()]);
+  const agencies = all.filter(({ agency, clients, mailboxes }) => !agency.isInternal || clients + mailboxes > 0);
   return (
     <>
       <PageHeader title={t("Agences")} description={t("Chaque agence voit seulement ses propres clients, rendez-vous, paiements et tickets.")}>

@@ -98,7 +98,8 @@ describe("connexion directe d'une boîte", () => {
     expect(await readMailbox(box)).toMatchObject({ registered: 1, skipped: 1 });
     expect(server.fetched).toEqual([wanted, recent]);
     expect((await getClient(a.viewer, client))!.history[0]).toMatchObject({ date: day });
-    expect((await listEmails(admin, {})).total).toBe(1);
+    expect((await listEmails(a.viewer, {})).total).toBe(1);
+    expect((await listEmails(admin, {})).total).toBe(0);
 
     server.fetched = [];
     expect(await readMailbox(box)).toMatchObject({ registered: 0 });
@@ -128,9 +129,9 @@ describe("connexion directe d'une boîte", () => {
   it("prévient quand la boîte ne répond plus, et reprend sans rien perdre", async () => {
     server.down = true;
     await readMailbox(box);
-    expect((await getCounters(admin)).silentBoxes).toBe(0); // Une coupure courte ne dérange personne.
+    expect((await getCounters(a.viewer)).silentBoxes).toBe(0); // Une coupure courte ne dérange personne.
     await set({ failedSince: new Date(Date.now() - 11 * 60_000) });
-    expect((await getCounters(admin)).silentBoxes).toBe(1);
+    expect((await getCounters(admin)).silentBoxes).toBe(0);
     expect((await getCounters(a.viewer)).silentBoxes).toBe(1);
     expect((await getCounters(b.viewer)).silentBoxes).toBe(0);
     const missed = put("INBOX", "Activation de votre compte TLScontact", "code 777888");
@@ -143,10 +144,10 @@ describe("connexion directe d'une boîte", () => {
   it("espace les essais quand le mot de passe est refusé", async () => {
     server.password = "autre";
     await readMailbox(box);
-    expect((await getCounters(admin)).silentBoxes).toBe(1);
+    expect((await getCounters(a.viewer)).silentBoxes).toBe(1);
     expect((await access()).nextReadAt.getTime()).toBeGreaterThan(Date.now() + 25 * 60_000);
     await connectMailbox(admin, box, { host: "", port: 993, password: "autre" });
-    expect((await getCounters(admin)).silentBoxes).toBe(0);
+    expect((await getCounters(a.viewer)).silentBoxes).toBe(0);
     expect(Object.keys((await access()).positions)).toEqual(["INBOX", "[Gmail]/Spam"]);
   });
 

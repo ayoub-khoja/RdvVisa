@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/copy-button";
@@ -5,6 +6,7 @@ import { EmailText } from "@/components/email-text";
 import { ResolveEmailForm } from "@/components/forms/resolve-email-form";
 import { ActionButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { getI18n, pageTitle } from "@/i18n/server";
 import { EMAIL_STATUS, REVIEW_REASON } from "@/lib/constants";
@@ -21,7 +23,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
   const viewer = await requireUser();
   const data = await getEmail(viewer, await readId(params));
   if (!data) notFound();
-  const { email, mailbox, agency, agencyId, linked, center, code, ownerId, owner, suggestedIds } = data;
+  const { email, mailbox, agency, agencyId, linked, center, code, link, ownerId, owner, suggestedIds } = data;
   const review = email.status === "review";
   // Un seul client probable et aucune autre alerte : il est coché d'avance.
   const preselect = suggestedIds.length === 1 && email.reason !== "cancellation";
@@ -41,6 +43,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
               <CopyButton text={code} label={t("Copier le code")} done={t("Code copié.")} />
             </div>
           )}
+          {link && <p className="mb-4"><a href={link} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass()}><ExternalLink size={17} aria-hidden="true" />{t("Ouvrir le lien TLScontact")}</a></p>}
           <dl className="mb-4 grid gap-1 text-sm text-ink-soft">
             <div><dt className="inline">{t("De :")}{" "}</dt><dd className="inline break-all">{email.sender}</dd></div>
             {ownerId && <div><dt className="inline">{t("Client :")}{" "}</dt><dd className="inline"><Link href={`/clients/${ownerId}`} className="font-semibold text-brand-700 hover:underline">{owner}</Link></dd></div>}

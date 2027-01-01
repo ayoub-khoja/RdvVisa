@@ -2,8 +2,10 @@ import { ChevronDown, Users } from "lucide-react";
 import Link from "next/link";
 import { AgencyFilter } from "@/components/agency-filter";
 import { AgencyLogo } from "@/components/agency-logo";
+import { DirectClientsNotice } from "@/components/direct-clients";
 import { ClientForm, ImportClientsForm } from "@/components/forms/client-form";
 import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState, PageHeader, Pagination, Panel, SearchForm, Table, Tabs, withQuery, type Query } from "@/components/ui/page";
 import { getI18n, pageTitle } from "@/i18n/server";
@@ -37,14 +39,19 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   const groups = isAdmin && !agencyId ? await clientsByAgency(viewer, { q, status }, PER_AGENCY) : null;
   const { rows, total } = groups ? { rows: [], total: 0 } : await listClients(viewer, { q, status, agencyId, page: params.page });
   const agencies = isAdmin ? await agencyOptions() : undefined;
+  // Un nouveau client a toujours une agence : sans elle, personne ne recevrait ses alertes.
+  const owners = agencies?.filter((agency) => !agency.isInternal);
   const counts = agencyId ? {} : await clientCounts(viewer);
 
   return (
     <>
       <PageHeader title={t("Clients")}>
-        <Modal variant="secondary" trigger={t("Importer une liste")} title={t("Importer des clients")}><ImportClientsForm agencies={agencies} /></Modal>
-        <Modal trigger={t("Ajouter un client")} title={t("Ajouter un client")}><ClientForm agencies={agencies} mailboxes={await mailboxOptions(viewer)} ownAddress={isReceptionReady()} /></Modal>
+        {owners?.length === 0 ? <Link href="/agences" className={buttonClass()}>{t("Créer une agence")}</Link> : <>
+        <Modal variant="secondary" trigger={t("Importer une liste")} title={t("Importer des clients")}><ImportClientsForm agencies={owners} /></Modal>
+        <Modal trigger={t("Ajouter un client")} title={t("Ajouter un client")}><ClientForm agencies={owners} mailboxes={await mailboxOptions(viewer)} ownAddress={isReceptionReady()} /></Modal>
+        </>}
       </PageHeader>
+      {isAdmin && <DirectClientsNotice />}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs label={t("Statut")} items={[
           { href: withQuery("/clients", { q, agence: agencyId }), label: t("Tous"), active: !status },

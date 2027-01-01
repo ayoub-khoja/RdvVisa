@@ -4,9 +4,9 @@ import type { ReviewReason } from "@/lib/constants";
 /**
  * Lecture du texte d'un email de rendez-vous. Fonctions pures, sans base ni réseau.
  *
- * Le format exact des emails TLScontact n'a pas encore été vérifié sur un vrai message :
- * l'analyse s'appuie sur des formes courantes (français et anglais) et préfère demander
- * une vérification plutôt que deviner.
+ * Formes connues : l'activation d'un compte et la confirmation d'un rendez-vous. L'email d'attribution
+ * de la liste d'attente n'a pas encore été vu : l'analyse s'appuie sur des formes courantes (français
+ * et anglais) et préfère demander une vérification plutôt que deviner.
  */
 export type ParsedEmail = {
   date: string | null;
@@ -37,7 +37,7 @@ const DATE_PATTERNS: { pattern: RegExp; read: (match: RegExpMatchArray) => [stri
 ];
 
 const HEADER_LINE = /^\s*>?\s*(de|from|envoye|sent|date|a|to|objet|subject|cc)\s*:/i;
-const DEADLINE = /(avant le|avant|before|by|jusqu'?\s?au|until|au plus tard le|inscrit le|inscription( du| le)?|registered on)\s*:?\s*$/;
+const DEADLINE = /(expir\w*( le| on)?|avant le|avant|before|by|jusqu'?\s?au|until|au plus tard le|inscrit le|inscription( du| le)?|registered on)\s*:?\s*$/;
 const LABEL = /(rendez-vous|rendez vous|rdv|appointment|convocation|convoque)/;
 
 const CANCELLED = [
@@ -109,10 +109,31 @@ function findReference(original: string) {
 const ACCOUNT = /\b(code|otp|verification|verify|activ\w*|(?:confirm|valid)\w* (?:(?:de|your|votre|of) |l')*(?:e-?mail|adresse|compte|account)|mot de passe|password|bienvenue|welcome)\b/;
 const MAYBE_SLOT = /(creneau|slot|attribu|assign|paiement|payment|payer|liste d'attente|waiting list)/;
 
+const ACTIVATION = /(activ\w* (?:de )?(?:votre|mon|your|my) (?:compte|account)|(?:lien|code) (?:d'activation|de (?:confirmation|verification))|(?:activation|confirmation|verification) (?:link|code)|(?:verif|confirm)\w* (?:votre|your) (?:e-?mail|adresse|compte|account))/;
+/** « Vous pourrez ensuite prendre rendez-vous » : phrase d'accueil, qui n'annonce rien. */
+const BOOKING_LATER = /(prendre|prise de|reserver|book|booking|schedule) (?:(?:un|votre|an|your) )?(rendez-vous|rendez vous|rdv|appointment)/g;
+const URL_OR_ADDRESS = /https?:\/\/\S+|\S+@\S+/g;
+
 /** Email de compte (code, activation) et non de rendez-vous. Au moindre doute, la réponse est non : un rendez-vous ne doit pas passer inaperçu. */
-export function isAccountEmail(subject: string) {
-  const text = fold(subject);
-  return ACCOUNT.test(text) && !LABEL.test(text) && !MAYBE_SLOT.test(text);
+export function isAccountEmail(subject: string, body = "") {
+  const title = fold(subject);
+  if (LABEL.test(title) || MAYBE_SLOT.test(title)) return false;
+  if (ACCOUNT.test(title)) return true;
+  // « Action requise » ne dit rien : c'est le texte qui décide. Les liens et adresses peuvent contenir « rdv » par hasard.
+  const text = fold(body).replace(URL_OR_ADDRESS, " ").replace(/\s+/g, " ").replace(BOOKING_LATER, " ");
+  return ACTIVATION.test(text) && !LABEL.test(text) && !MAYBE_SLOT.test(text);
+}
+
+const ACCOUNT_LINK = /action-token|activ|verif|confirm|valid|token/i;
+
+/** Lien d'activation, s'il y en a un seul et s'il mène bien chez TLScontact : un faux email ne doit pas obtenir de bouton. */
+export function findAccountLink(body: string) {
+  const links = new Set((body.match(/https:\/\/[^\s<>"\]]+/g) ?? []).map((link) => link.replace(/[).,;]+$/, "")).filter((link) => {
+    if (!URL.canParse(link)) return false;
+    const url = new URL(link);
+    return /(^|\.)tlscontact\.com$/.test(url.hostname) && ACCOUNT_LINK.test(url.pathname + url.search);
+  }));
+  return links.size === 1 ? [...links][0]! : null;
 }
 
 /** Code à recopier sur TLScontact, s'il y en a un seul. */

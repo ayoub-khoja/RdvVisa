@@ -8,6 +8,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toaster";
 import { useI18n } from "@/i18n/client";
 import type { ActionState } from "@/server/action";
+import type { Viewer } from "@/server/auth/viewer";
 import { disableDeviceAction, enableDeviceAction, sendTestAction } from "@/server/modules/push/actions";
 
 type Support = "unknown" | "iphone" | "unsupported" | "denied" | "ready";
@@ -68,7 +69,7 @@ function IphoneSteps() {
 }
 
 /** Panneau des réglages : activer, essayer, couper. */
-export function NotificationSettings({ publicKey, enabled }: { publicKey: string; enabled: boolean }) {
+export function NotificationSettings({ publicKey, enabled, role }: { publicKey: string; enabled: boolean; role: Viewer["role"] }) {
   const { t } = useI18n();
   const support = useSupport();
   const disable = async (previous: ActionState, data: FormData) => {
@@ -83,7 +84,7 @@ export function NotificationSettings({ publicKey, enabled }: { publicKey: string
     <div className="grid justify-items-start gap-3">
       {enabled ? (
         <>
-          <p>{t("Cet appareil est prévenu d'un rendez-vous à payer, d'un email à vérifier ou d'un message, même quand le site est fermé.")}</p>
+          <p>{role === "admin" ? t("Cet appareil est prévenu d'un nouveau ticket ou d'une agence qui demande un compte, même quand le site est fermé.") : t("Cet appareil est prévenu d'un rendez-vous à payer, d'un email à vérifier ou d'un message, même quand le site est fermé.")}</p>
           <div className="flex flex-wrap gap-2">
             <ActionButton action={sendTestAction} variant="secondary">{t("Envoyer une notification d'essai")}</ActionButton>
             <ActionButton action={disable} variant="danger">{t("Désactiver")}</ActionButton>
@@ -91,7 +92,7 @@ export function NotificationSettings({ publicKey, enabled }: { publicKey: string
         </>
       ) : (
         <>
-          <p>{t("Soyez prévenu d'un rendez-vous à payer, même quand le site est fermé. À faire une fois sur chaque téléphone et ordinateur.")}</p>
+          <p>{role === "admin" ? t("Soyez prévenu d'un nouveau ticket ou d'une agence qui demande un compte. À faire une fois sur chaque téléphone et ordinateur.") : t("Soyez prévenu d'un rendez-vous à payer, même quand le site est fermé. À faire une fois sur chaque téléphone et ordinateur.")}</p>
           {support === "ready" && <EnableButton publicKey={publicKey} />}
         </>
       )}

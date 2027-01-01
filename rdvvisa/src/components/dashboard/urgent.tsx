@@ -27,7 +27,6 @@ export async function Urgent({ viewer }: { viewer: Viewer }) {
   const [slots, emails, delay] = await Promise.all([slotsToPay(viewer, LIMIT + 1), urgentEmails(viewer, LIMIT), getPaymentDelay()]);
   if (!slots.length && !emails.length) return null;
   const now = new Date();
-  const agencyOf = (agency: string | null) => viewer.role === "admin" && agency && stored(agency);
 
   return (
     <section aria-labelledby="urgent" className="mb-6 overflow-hidden rounded-2xl border-2 border-danger/40 bg-surface">
@@ -44,7 +43,7 @@ export async function Urgent({ viewer }: { viewer: Viewer }) {
             <li key={row.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
               <div className="min-w-56 flex-1">
                 <Link href={`/clients/${row.clientId}`} className="font-semibold hover:underline">{row.client}</Link>
-                <p className="text-sm text-ink-soft">{[t("Rendez-vous du {slot}", { slot }), row.center, agencyOf(row.agency)].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-ink-soft">{[t("Rendez-vous du {slot}", { slot }), row.center].filter(Boolean).join(" · ")}</p>
                 <p className={`text-sm ${late ? "font-medium text-danger" : "text-ink-soft"}`}>{late ? t("À vérifier sur TLScontact : il est peut-être annulé.") : t("À payer avant {time}", { time: formatClock(deadline) })}</p>
               </div>
               <Countdown deadline={deadline.getTime()} now={now.getTime()} />
@@ -63,7 +62,7 @@ export async function Urgent({ viewer }: { viewer: Viewer }) {
           <li key={`email-${email.id}`} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
             <div className="min-w-56 flex-1">
               <p className="font-semibold">{t("Email à vérifier")}<span className="font-normal"> · {stored(email.subject)}</span></p>
-              <p className="text-sm text-ink-soft">{[email.reason && t(REVIEW_REASON[email.reason]), agencyOf(email.agency)].filter(Boolean).join(" · ")}</p>
+              {email.reason && <p className="text-sm text-ink-soft">{t(REVIEW_REASON[email.reason])}</p>}
               <p className="text-sm text-ink-soft">{t("Reçu le {date}. Il contient peut-être un rendez-vous à payer.", { date: formatDateTime(email.receivedAt) })}</p>
             </div>
             <Countdown deadline={payDeadline(email.receivedAt, delay).getTime()} now={now.getTime()} />

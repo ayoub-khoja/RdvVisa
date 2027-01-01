@@ -1,4 +1,4 @@
-import { renderTone, TONES, type ToneId } from "./alarm-tones";
+import { renderDrops, renderTone, TONES, type ToneId } from "./alarm-tones";
 
 const TONE_KEY = "rdvvisa-sonnerie";
 
@@ -27,8 +27,7 @@ export function setTone(id: ToneId) {
   notify();
 }
 
-function buildLoop(audio: AudioContext) {
-  const samples = renderTone(getTone(), audio.sampleRate);
+function toBuffer(audio: AudioContext, samples: Float32Array<ArrayBuffer>) {
   const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
   buffer.copyToChannel(samples, 0);
   return buffer;
@@ -45,7 +44,7 @@ export function startAlarm() {
   const audio = getAudio();
   if (!playing) {
     playing = audio.createBufferSource();
-    playing.buffer = buildLoop(audio);
+    playing.buffer = toBuffer(audio, renderTone(getTone(), audio.sampleRate));
     playing.loop = true;
     playing.connect(audio.destination);
     playing.start();
@@ -58,6 +57,17 @@ export function stopAlarm() {
   playing?.stop();
   playing?.disconnect();
   playing = null;
+}
+
+/** Son doux d'un lien ou d'un code reçu : une seule fois, jamais par-dessus l'alarme. */
+export function playDrops() {
+  if (playing) return;
+  const audio = getAudio();
+  const source = audio.createBufferSource();
+  source.buffer = toBuffer(audio, renderDrops(audio.sampleRate));
+  source.connect(audio.destination);
+  source.start();
+  void audio.resume().catch(() => undefined);
 }
 
 export const isSoundBlocked = () => playing !== null && context?.state !== "running";

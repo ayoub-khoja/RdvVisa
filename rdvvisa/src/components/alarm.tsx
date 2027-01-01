@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/client";
-import { getTone, isSoundBlocked, setTone, startAlarm, stopAlarm, unlockSound, watchSound } from "@/lib/alarm-sound";
+import { getTone, isSoundBlocked, playDrops, setTone, startAlarm, stopAlarm, unlockSound, watchSound } from "@/lib/alarm-sound";
 import { TONES, type ToneId } from "@/lib/alarm-tones";
 import type { Alarm } from "@/server/modules/push/alerts";
 
@@ -67,6 +67,7 @@ export function AlarmSettings() {
     startAlarm();
   };
   const stop = () => { stopAlarm(); setOn(false); };
+  const playSoft = async () => { stop(); await unlockSound(); playDrops(); };
   const choose = (id: ToneId) => { setTone(id); void play(); };
   return (
     <div className="grid gap-3">
@@ -82,6 +83,10 @@ export function AlarmSettings() {
         ))}
       </fieldset>
       <div><Button variant="secondary" onClick={() => (on ? stop() : void play())}>{on ? t("Arrêter") : t("Écouter l'alarme")}</Button></div>
+      <div className="grid justify-items-start gap-2 border-t border-line pt-3">
+        <p>{t("Un lien d'activation ou un code arrive avec un son différent : trois gouttes d'eau, jouées une seule fois. Rien n'est à payer.")}</p>
+        <Button variant="secondary" onClick={() => void playSoft()}>{t("Écouter le son des codes")}</Button>
+      </div>
       <p className="text-sm text-ink-soft">{t("Après avoir rechargé la page, cliquez une fois dessus : sans clic, le navigateur peut bloquer le son.")}</p>
     </div>
   );

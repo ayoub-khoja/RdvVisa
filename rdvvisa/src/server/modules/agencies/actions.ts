@@ -2,8 +2,9 @@
 
 import { z } from "zod";
 import { protectedAction } from "@/server/action";
-import { emailField, idField, moneyField, optionalText, requiredText } from "@/server/fields";
+import { emailField, idField, moneyField, optionalId, optionalText, requiredText } from "@/server/fields";
 import { UserError } from "@/server/errors";
+import { moveDirectClients } from "./direct-clients";
 import { logoField } from "./logo";
 import { approveRequest, refuseRequest } from "./requests";
 import { createAgency, createAgencyUser, resetUserPassword, setAgencyActive, setUserActive, updateAgency } from "./service";
@@ -50,6 +51,11 @@ export const updateOwnAgencyAction = protectedAction("user", z.object({ name: ag
   if (viewer.role !== "agency") throw new UserError("Action réservée aux agences.");
   await updateAgency(viewer.agencyId, { name }, logo);
   return { message: "Agence enregistrée." };
+});
+
+export const moveDirectClientsAction = protectedAction("admin", z.object({ agencyId: idField, clientId: optionalId }), async (_viewer, { agencyId, clientId }) => {
+  const { name, moved } = await moveDirectClients(agencyId, clientId ?? undefined);
+  return { message: "{count} client(s) confié(s) à {name}. Cette agence reçoit maintenant leurs alertes.", params: { count: moved, name } };
 });
 
 export const setAgencyActiveAction = protectedAction("admin", toggle, async (_viewer, { id, active }) => {

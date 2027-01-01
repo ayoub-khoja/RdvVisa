@@ -4,8 +4,10 @@ import { AppointmentActions, PaymentBadge } from "@/components/appointment-list"
 import { AppointmentForm } from "@/components/forms/appointment-form";
 import { ClientForm } from "@/components/forms/client-form";
 import { CopyButton } from "@/components/copy-button";
+import { MoveToAgency } from "@/components/direct-clients";
 import { ActionButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { DateStub } from "@/components/ui/date-stub";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/page";
@@ -32,10 +34,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const viewer = await requireUser();
   const data = await getClient(viewer, await readId(params));
   if (!data) notFound();
-  const { client, agency, mailbox, history } = data;
+  const { client, agency, isInternal, mailbox, history } = data;
   const closed = client.status === "closed";
   const own = await getClientAddress(viewer, client.id);
-  const emails = await clientEmails(viewer, client.id, EMAILS_SHOWN);
+  // Les emails d'une agence sont à elle : l'administrateur ne voit que ceux de ses clients directs.
+  const readsEmails = viewer.role === "agency" || isInternal;
+  const emails = readsEmails ? await clientEmails(viewer, client.id, EMAILS_SHOWN) : [];
   const details: [string, string][] = [
     [t("Référence TLScontact"), client.reference], [t("Téléphone"), client.phone && ltr(client.phone)], [t("Type de visa"), client.visaType], [t("Boîte email"), mailbox ?? ""],
     [t("Inscrit sur la liste le"), client.waitlistedOn ? formatDate(client.waitlistedOn) : ""],
@@ -47,6 +51,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     <>
       <Link href="/clients" className="mb-3 inline-block font-medium text-brand-700 hover:underline">{t("Tous les clients")}</Link>
       <PageHeader title={client.fullName} description={<Badge {...CLIENT_STATUS[client.status]} />}>
+        {viewer.role === "admin" && isInternal && <MoveToAgency clientId={client.id} label={t("Confier à une agence")} />}
         <ActionButton action={closeClientAction} fields={{ id: client.id, closed: String(!closed) }} variant="secondary">{closed ? t("Rouvrir le dossier") : t("Fermer le dossier")}</ActionButton>
         <Modal variant="secondary" trigger={t("Modifier")} title={t("Modifier le client")}><ClientForm client={client} mailboxes={await mailboxOptions(viewer, client.agencyId)} /></Modal>
         {!closed && <Modal trigger={t("Ajouter un rendez-vous")} title={t("Rendez-vous de {fullName}", { fullName: client.fullName })}><AppointmentForm clientId={client.id} /></Modal>}
@@ -61,7 +66,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   <DateStub date={row.date} time={row.time} />
                   <div className="min-w-32 flex-1">
                     <div className="flex flex-wrap gap-2"><Badge {...APPOINTMENT_STATUS[row.status]} /><PaymentBadge row={row} /></div>
-                    <p className="mt-1 text-sm text-ink-soft">{row.center || t("Centre non précisé")}{row.emailId && <> · <Link href={`/emails/${row.emailId}`} className="underline">{t("Voir l'email")}</Link></>}</p>
+                    <p className="mt-1 text-sm text-ink-soft">{row.center || t("Centre non précisé")}{readsEmails && row.emailId && <> · <Link href={`/emails/${row.emailId}`} className="underline">{t("Voir l'email")}</Link></>}</p>
                   </div>
                   <AppointmentActions id={row.id} status={row.status} date={row.date} client={client.fullName} payment={row} />
                 </li>
@@ -69,7 +74,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </ul>
           ) : <EmptyState title={t("Pas encore de rendez-vous")} />}
         </Panel>
-        <Panel title={t("Emails reçus")} flush>
+        {readsEmails && <Panel title={t("Emails reçus")} flush>
           {emails.length ? (
             <ul className="divide-y divide-line border-t border-line">
               {emails.map((email) => (
@@ -78,12 +83,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                     <Link href={`/emails/${email.id}`} className="font-semibold break-words hover:underline">{stored(email.subject)}</Link>
                     <p className="text-sm break-all text-ink-soft">{email.sender} · {formatDateTime(email.receivedAt)}</p>
                   </div>
-                  {email.code ? <CopyButton text={email.code} label={t("Code {code}", { code: email.code })} done={t("Code copié.")} /> : <Badge {...EMAIL_STATUS[email.status]} />}
+                  {email.code ? <CopyButton text={email.code} label={t("Code {code}", { code: email.code })} done={t("Code copié.")} />
+                    : email.link ? <a href={email.link} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("Ouvrir le lien")}</a> : <Badge {...EMAIL_STATUS[email.status]} />}
                 </li>
               ))}
             </ul>
           ) : <EmptyState title={t("Aucun email pour ce client")} />}
-        </Panel>
+        </Panel>}
         </div>
         <div className="grid gap-6">
         {(own || isReceptionReady()) && (

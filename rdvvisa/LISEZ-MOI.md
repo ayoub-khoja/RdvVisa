@@ -29,11 +29,10 @@ L'ancien dossier n'est pas modifié. Supprimez-le seulement après avoir vérifi
 
 1. **Agences** : créez chaque agence. Son mot de passe provisoire s'affiche une seule fois.
    Une agence peut aussi s'inscrire depuis le site : sa demande attend dans **Agences**, sans aucun accès, jusqu'à votre validation.
-   Vos propres clients vont dans « Mes clients directs ».
-2. **Boîtes email** : collez les adresses de chaque agence, une par ligne.
-3. **Clients** : « Importer une liste », une ligne par client :
+   Pour vos propres clients, créez une agence à votre nom, avec une autre adresse email que celle de l'administrateur.
+2. **Clients**, dans l'espace de l'agence ou le vôtre : « Importer une liste », une ligne par client :
    `Nom complet ; Référence ; Téléphone ; Boîte email ; Date d'inscription`
-4. **Boîtes email > Connecter** : connectez chaque boîte déjà utilisée sur TLScontact (étapes dans **MISE-EN-LIGNE.md**).
+3. **Boîtes email > Connecter une boîte**, dans l'espace de l'agence : une fois par boîte déjà utilisée sur TLScontact (étapes dans **MISE-EN-LIGNE.md**).
    Pour un nouveau client, créez plutôt son adresse RdvVisa dans sa fiche.
 
 ## Comment un email devient un rendez-vous
@@ -43,7 +42,7 @@ L'ancien dossier n'est pas modifié. Supprimez-le seulement après avoir vérifi
 3. Le client est reconnu par sa référence, sinon par son nom complet.
 4. Au moindre doute, l'email va dans **À vérifier** et rien n'est enregistré sans vous.
 
-Le format réel des emails TLScontact n'a pas encore été vérifié. Les règles sont dans
+L'email qui attribue un rendez-vous de la liste d'attente n'a pas encore été vu en vrai. Les règles sont dans
 `src/server/modules/mail/parser.ts` et se testent dans `tests/parser.test.ts`.
 
 ## Payer un rendez-vous à temps
@@ -57,7 +56,13 @@ Sur iPhone, il faut d'abord ajouter le site à l'écran d'accueil.
 
 **Alarme** : chaque page ouverte sonne jusqu'à « J'ai vu », à l'arrivée du rendez-vous, puis 30 minutes avant la fin et après le délai.
 Site fermé, le navigateur ne permet pas un son continu : la notification est rejouée pendant environ 35 secondes, puis renvoyée toutes
-les 5 minutes, six fois au plus. « J'ai vu » d'une agence arrête aussi l'alarme de l'administrateur, mais pas l'inverse.
+les 5 minutes, six fois au plus.
+Seule l'agence du client est prévenue. L'administrateur reçoit seulement les nouveaux tickets et les demandes de compte.
+
+**Lien d'activation ou code** : rien n'est à payer. Une carte s'affiche avec le lien ou le code, et trois gouttes d'eau sonnent une seule fois.
+Site fermé, l'appareil joue son propre son de notification. Au moindre doute, RdvVisa garde l'alarme.
+
+**Clients sans agence** : personne ne reçoit leurs alertes. La page **Clients** propose de les confier à une agence, avec leurs rendez-vous et leurs boîtes.
 L'alerte part quand RdvVisa lit l'email : voir « Lecture des emails » dans **MISE-EN-LIGNE.md**.
 
 ## Accès des agences

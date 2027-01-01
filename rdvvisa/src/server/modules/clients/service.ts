@@ -144,7 +144,7 @@ export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilter
   const ranked = db.select({ id: clients.id, rank: sql<number>`row_number() over (partition by ${clients.agencyId} order by ${clients.id} desc)`.as("rank") })
     .from(clients).where(where).as("ranked");
   const [groups, totals, rows] = await Promise.all([
-    db.select({ id: agencies.id, name: agencies.name, logo: agencyLogos.updatedAt }).from(agencies)
+    db.select({ id: agencies.id, name: agencies.name, isInternal: agencies.isInternal, logo: agencyLogos.updatedAt }).from(agencies)
       .leftJoin(agencyLogos, eq(agencyLogos.agencyId, agencies.id))
       .where(scopeTo(viewer, agencies.id)).orderBy(agencies.isInternal, agencies.name).all(),
     db.select({ agencyId: clients.agencyId, value: count() }).from(clients).where(where).groupBy(clients.agencyId).all(),
@@ -152,14 +152,14 @@ export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilter
   ]);
   const totalOf = new Map(totals.map((row) => [row.agencyId, row.value]));
   const filtered = Boolean(filters.q || filters.status);
-  return groups.map(({ logo, ...group }) => ({ ...group, logo: logo?.getTime() ?? null, total: totalOf.get(group.id) ?? 0, rows: rows.filter((row) => row.agencyId === group.id) }))
-    .filter((group) => group.total > 0 || !filtered);
+  return groups.map(({ logo, isInternal, ...group }) => ({ ...group, hidden: isInternal || filtered, logo: logo?.getTime() ?? null, total: totalOf.get(group.id) ?? 0, rows: rows.filter((row) => row.agencyId === group.id) }))
+    .filter((group) => group.total > 0 || !group.hidden);
 }
 
 export async function getClient(viewer: Viewer, id: number) {
   const db = getDb();
   const client = await db
-    .select({ client: clients, agency: agencies.name, mailbox: mailboxes.address })
+    .select({ client: clients, agency: agencies.name, isInternal: agencies.isInternal, mailbox: mailboxes.address })
     .from(clients)
     .innerJoin(agencies, eq(agencies.id, clients.agencyId))
     .leftJoin(mailboxes, eq(mailboxes.id, clients.mailboxId))

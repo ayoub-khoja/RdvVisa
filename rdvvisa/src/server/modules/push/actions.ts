@@ -26,7 +26,7 @@ export const disableDeviceAction = protectedAction("user", z.object({}), async (
 });
 
 export const sendTestAction = protectedAction("user", z.object({}), async (viewer) => {
-  if (!(await sendTest(viewer.userId))) throw new UserError("L'envoi a échoué. Désactivez puis réactivez les notifications.");
+  if (!(await sendTest(viewer))) throw new UserError("L'envoi a échoué. Désactivez puis réactivez les notifications.");
   return { message: "Notification envoyée. Elle arrive dans quelques secondes." };
 });
 

@@ -9,9 +9,9 @@ import { setSlotPaid, slotsToPay } from "@/server/modules/appointments/service";
 import { getClient, listClients } from "@/server/modules/clients/service";
 import { createClientAddress, getClientAddress } from "@/server/modules/mail/addresses";
 import { listMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
-import { findCode, isAccountEmail } from "@/server/modules/mail/parser";
+import { findAccountLink, findCode, isAccountEmail } from "@/server/modules/mail/parser";
 import { catchUp, checkReception, isSignedByResend, takeEmail } from "@/server/modules/mail/reception";
-import { clientEmails, getEmail } from "@/server/modules/mail/service";
+import { clientEmails, freshAccountEmails, getEmail } from "@/server/modules/mail/service";
 import { pendingAlarms } from "@/server/modules/push/alerts";
 import { createI18n } from "@/i18n/translate";
 import { makeAdmin, makeAgency, makeClient } from "./helpers";
@@ -143,7 +143,7 @@ describe("réception par Resend", () => {
   });
 
   it("montre un code dans la fiche, sans alarme", async () => {
-    const before = (await pendingAlarms(admin, createI18n("fr", null))).length;
+    const before = (await pendingAlarms(a.viewer, createI18n("fr", null))).length;
     const latest = (await getCounters(a.viewer)).latestEmail;
     const id = deliver(address, "Activation de votre compte TLScontact", null, { html: '<p>Votre code de vérification :</p><h1>482913</h1><a href="https://tlscontact.com/ok?x=1">Activer</a>' });
     expect(await takeEmail(id)).toBe("info");
@@ -153,8 +153,11 @@ describe("réception par Resend", () => {
     expect(full!.email.body).toContain("https://tlscontact.com/ok?x=1");
     expect(full!.owner).toBe("Mohamed Ben Salah");
     expect(await getEmail(b.viewer, mail!.id)).toBeNull();
-    expect((await pendingAlarms(admin, createI18n("fr", null))).length).toBe(before);
+    expect((await pendingAlarms(a.viewer, createI18n("fr", null))).length).toBe(before);
     expect((await getCounters(a.viewer)).latestEmail).toBeGreaterThan(latest);
+    expect((await freshAccountEmails(a.viewer))[0]).toMatchObject({ client: "Mohamed Ben Salah", code: "482913" });
+    expect((await freshAccountEmails(b.viewer)).map(({ id }) => id)).not.toContain(mail!.id);
+    expect(await freshAccountEmails(admin)).toEqual([]);
   });
 
   it("sonne quand un email de rendez-vous n'est pas compris", async () => {
@@ -205,6 +208,26 @@ describe("emails de compte", () => {
   it("distingue un code d'un rendez-vous, et préfère alerter en cas de doute", () => {
     for (const subject of ["Your verification code", "Activez votre compte", "Confirmation de votre adresse e-mail", "Réinitialiser votre mot de passe"]) expect(isAccountEmail(subject), subject).toBe(true);
     for (const subject of ["Votre rendez-vous est validé", "Appointment confirmation", "TLScontact", "Confirmation", "Validation de votre créneau", "Code de paiement"]) expect(isAccountEmail(subject), subject).toBe(false);
+  });
+
+  // Texte d'un vrai email d'activation TLScontact ; l'adresse contient « rdv » et le lien des lettres au hasard.
+  const activation = (extra = "") => `Cher demandeur,\n\nMerci de vous être inscrit sur le site TLScontact.\n\nVotre nom d’utilisateur est le suivant :\nx.abc@mail.rdvvisa.app\nPour activer votre\ncompte, veuillez cliquer sur le lien de confirmation ci-dessous :\n\nActiver mon compte [https://auth.visas-fr.tlscontact.com/auth/realms/atlas/login-actions/action-token?key=eyrdvpayer]\n\nVotre compte expirera le 20/02/2099.${extra}`;
+
+  it("reconnaît « Action requise » à son texte, sauf s'il parle d'un rendez-vous ou d'un paiement", () => {
+    const subject = "TLScontact - Action requise sur votre compte";
+    expect(isAccountEmail(subject, activation())).toBe(true);
+    expect(isAccountEmail(subject, activation(" Vous pourrez ensuite prendre rendez-vous en ligne."))).toBe(true);
+    expect(isAccountEmail(subject, activation(" Un rendez-vous vous a été proposé."))).toBe(false);
+    expect(isAccountEmail(subject, activation(" Un créneau est réservé."))).toBe(false);
+    expect(isAccountEmail(subject, activation(" Effectuez le paiement sous 2 heures."))).toBe(false);
+    expect(isAccountEmail("Votre rendez-vous : action requise", activation())).toBe(false);
+    expect(isAccountEmail(subject, "Connectez-vous à votre espace.")).toBe(false);
+  });
+
+  it("n'ouvre qu'un lien de TLScontact", () => {
+    expect(findAccountLink(activation())).toBe("https://auth.visas-fr.tlscontact.com/auth/realms/atlas/login-actions/action-token?key=eyrdvpayer");
+    expect(findAccountLink("https://tlscontact.com.pirate.test/activation?x=1 https://eviltlscontact.com/activation")).toBeNull();
+    expect(findAccountLink("https://www.tlscontact.com/contact")).toBeNull();
   });
 
   it("lit un seul code, jamais une date", () => {

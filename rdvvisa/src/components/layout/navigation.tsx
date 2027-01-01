@@ -26,19 +26,15 @@ const MAILBOXES: Item = { href: "/boites", label: "Boîtes email", icon: Mailbox
 
 type Role = Viewer["role"];
 
-/** Menu complet, à gauche sur grand écran. */
-const MENU: Record<Role, { title?: Message; items: Item[] }[]> = {
-  admin: [
-    { title: "Suivi", items: [HOME, APPOINTMENTS, CLIENTS, EMAILS] },
-    { title: "Agences", items: [AGENCIES, PAYMENTS, TICKETS, MAILBOXES] },
-    { title: "Système", items: [SETTINGS] },
-  ],
-  agency: [{ items: [HOME, APPOINTMENTS, CLIENTS, EMAILS, MAILBOXES, PAYMENTS, TICKETS, SETTINGS] }],
+/** Menu complet, à gauche sur grand écran. L'administrateur gère les agences ; les rendez-vous et les emails sont leur travail. */
+const MENU: Record<Role, Item[]> = {
+  admin: [HOME, AGENCIES, CLIENTS, PAYMENTS, TICKETS, SETTINGS],
+  agency: [HOME, APPOINTMENTS, CLIENTS, EMAILS, MAILBOXES, PAYMENTS, TICKETS, SETTINGS],
 };
 
 /** Téléphone : les pages les plus ouvertes restent sous le pouce, les autres sont dans « Plus ». */
 const TABS: Record<Role, Item[]> = {
-  admin: [HOME, APPOINTMENTS, AGENCIES, CLIENTS],
+  admin: [HOME, AGENCIES, PAYMENTS, TICKETS],
   agency: [HOME, APPOINTMENTS, CLIENTS, EMAILS],
 };
 
@@ -48,11 +44,8 @@ export function SideNavigation({ role, counters }: { role: Role; counters: Count
   const { t } = useI18n();
   const path = usePathname();
   return (
-    <nav aria-label={t("Menu principal")} className="grid gap-5 px-3 pb-4">
-      {MENU[role].map((group) => (
-        <div key={group.title ?? "menu"} className="grid gap-1">
-          {group.title && <p className="px-3 text-sm text-brand-100/80">{t(group.title)}</p>}
-          {group.items.map((item) => {
+    <nav aria-label={t("Menu principal")} className="grid gap-1 px-3 pb-4">
+          {MENU[role].map((item) => {
             const active = path.startsWith(item.href);
             return (
               <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
@@ -63,8 +56,6 @@ export function SideNavigation({ role, counters }: { role: Role; counters: Count
               </Link>
             );
           })}
-        </div>
-      ))}
     </nav>
   );
 }
@@ -74,7 +65,7 @@ export function BottomNavigation({ role, counters, account }: { role: Role; coun
   const { t } = useI18n();
   const path = usePathname();
   const sheet = useRef<HTMLDialogElement>(null);
-  const others = MENU[role].flatMap((group) => group.items).filter((item) => !TABS[role].includes(item));
+  const others = MENU[role].filter((item) => !TABS[role].includes(item));
   const inOthers = others.some((item) => path.startsWith(item.href));
   const close = () => sheet.current?.close();
   const tab = (active: boolean) =>

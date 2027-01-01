@@ -6,10 +6,13 @@ import { createI18n } from "@/i18n/translate";
 import { addDays, today } from "@/lib/dates";
 import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
-import { pushDevices, pushKeys, sentAlerts, users } from "@/server/db/schema";
+import { agencies, pushDevices, pushKeys, sentAlerts, users } from "@/server/db/schema";
+import { countDirect, moveDirectClients } from "@/server/modules/agencies/direct-clients";
 import { listAppointments, setSlotPaid, slotsToPay } from "@/server/modules/appointments/service";
+import { createClient, getClient } from "@/server/modules/clients/service";
 import { getCounters } from "@/server/modules/dashboard/service";
 import { ingestEmail } from "@/server/modules/mail/ingest";
+import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { setPaymentDelay } from "@/server/modules/preferences/service";
 import { dispatchAlerts, markAlarmsSeen, pendingAlarms, sendTest } from "@/server/modules/push/alerts";
 import { getPublicKey, isPushAddress, saveDevice } from "@/server/modules/push/service";
@@ -49,14 +52,13 @@ beforeEach(() => {
 });
 
 describe("paiement sous deux heures", () => {
-  it("prévient une seule fois l'administrateur et l'agence concernée, chacun dans sa langue", async () => {
+  it("prévient une seule fois l'agence concernée, dans sa langue, et jamais l'administrateur", async () => {
     await makeClient(a.viewer, "Sami Alpha", { reference: "PAYA0001" });
     expect(await assign(a, "PAYA0001", 10)).toBe("registered");
     await Promise.all([dispatchAlerts(), dispatchAlerts()]);
     await dispatchAlerts();
-    expect(sent.map(({ to }) => to).sort()).toEqual(["admin", "alpha"]);
-    expect(sent.find(({ to }) => to === "admin")!.title).toMatch(/^Rendez-vous à payer avant \d\d:\d\d$/);
-    expect(sent.find(({ to }) => to === "alpha")!.title).toMatch(/^Appointment to pay before/);
+    expect(sent.map(({ to }) => to).sort()).toEqual(["alpha"]);
+    expect(sent[0]!.title).toMatch(/^Appointment to pay before/);
     expect(sent[0]!.body).toContain("Sami Alpha");
   });
 
@@ -94,7 +96,7 @@ describe("paiement sous deux heures", () => {
   it("prévient aussi pour un email à vérifier, puis pour un ticket, sans prévenir son auteur", async () => {
     await ingestEmail(makeEmail(a.address, "Votre rendez-vous est disponible."));
     await dispatchAlerts();
-    expect(sent.map(({ to }) => to).sort()).toEqual(["admin", "alpha"]);
+    expect(sent.map(({ to }) => to).sort()).toEqual(["alpha"]);
     expect(sent[0]!.url).toMatch(/^\/emails\/\d+$/);
     sent.length = 0;
     await createTicket(a.viewer, null, { subject: "Question", priority: "normal", body: "Bonjour" });
@@ -126,12 +128,11 @@ describe("alarme", () => {
     expect(sent).toEqual([]);
   });
 
-  it("ne laisse ni une autre agence ni l'administrateur l'arrêter pour l'agence", async () => {
+  it("ne sonne jamais chez l'administrateur, et personne d'autre ne l'arrête pour l'agence", async () => {
     const alpha = await keys(a.viewer);
     await markAlarmsSeen(b.viewer, alpha);
-    expect(await keys(admin)).toHaveLength(2);
-    await markAlarmsSeen(admin, alpha);
     expect(await keys(admin)).toEqual([]);
+    await markAlarmsSeen(admin, alpha);
     expect(await keys(a.viewer)).toHaveLength(2);
     await getDb().delete(sentAlerts).run();
     await dispatchAlerts();
@@ -147,6 +148,33 @@ describe("alarme", () => {
   });
 });
 
+describe("clients directs", () => {
+  it("garde leurs alertes pour l'agence qui les reprend, avec leurs rendez-vous et leurs boîtes", async () => {
+    const internal = (await getDb().select().from(agencies).where(eq(agencies.isInternal, true)).get())!.id;
+    await addMailboxes(internal, ["direct@exemple.test"]);
+    const [box] = await mailboxOptions(admin, internal);
+    const base = { phone: "", visaType: "", waitlistedOn: null, notes: "" };
+    const shared = await createClient(admin, internal, { ...base, fullName: "Nour Direct", reference: "DIR0001", mailboxId: box!.id });
+    const alone = await createClient(admin, internal, { ...base, fullName: "Seul Direct", reference: "DIR0002", mailboxId: null });
+    await ingestEmail(makeEmail("direct@exemple.test", `Référence : DIR0001\nRendez-vous : ${createFormatters("fr").formatDate(day)} à 09:00`));
+    await ingestEmail(makeEmail("direct@exemple.test", "Votre rendez-vous est disponible."));
+    await dispatchAlerts();
+    expect(sent).toEqual([]);
+    expect(await countDirect()).toEqual({ clients: 2, mailboxes: 1, emails: 1 });
+
+    await expect(moveDirectClients(internal)).rejects.toThrow("agence cliente");
+    await expect(moveDirectClients(a.id, shared)).rejects.toThrow("partagée");
+    expect(await moveDirectClients(b.id, alone)).toMatchObject({ moved: 1 });
+    await expect(moveDirectClients(a.id, alone)).rejects.toThrow("introuvable");
+    expect(await moveDirectClients(a.id)).toMatchObject({ name: "alpha", moved: 1 });
+    expect(await countDirect()).toEqual({ clients: 0, mailboxes: 0, emails: 0 });
+    expect((await getClient(a.viewer, shared))!.history).toHaveLength(1);
+    expect(await getClient(b.viewer, alone)).not.toBeNull();
+    await dispatchAlerts();
+    expect(sent.map(({ to }) => to)).toEqual(["alpha", "alpha"]);
+  });
+});
+
 describe("appareils", () => {
   it("n'écrit qu'aux services de notification connus", () => {
     expect(isPushAddress("https://web.push.apple.com/abc")).toBe(true);
@@ -159,7 +187,7 @@ describe("appareils", () => {
   it("oublie un appareil qui n'existe plus et ignore un compte désactivé", async () => {
     const beta = await userOf("beta");
     send.mockRejectedValue(new webPush.WebPushError("parti", 410, {}, "", ""));
-    expect(await sendTest(beta)).toBe(0);
+    expect(await sendTest({ userId: beta, role: "agency" })).toBe(0);
     expect(await getDb().select().from(pushDevices).where(eq(pushDevices.userId, beta)).all()).toEqual([]);
 
     await device(beta, "beta");

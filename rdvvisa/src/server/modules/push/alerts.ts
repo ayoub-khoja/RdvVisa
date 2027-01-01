@@ -12,11 +12,11 @@ import { isSilent } from "@/server/modules/mail/silent";
 import { getPaymentDelay } from "@/server/modules/preferences/service";
 import { sendToDevices, type Notice } from "./service";
 
-/** `agencyId` null : l'administrateur seul. `admin` false : l'agence seule. */
+/** Une alerte a un seul destinataire : l'agence concernée, ou l'administrateur quand `agencyId` est null. */
 type Alert = {
   /** Alarme : sonne et se répète jusqu'à « J'ai vu ». */
   alarm?: true;
-  key: string; tag: string; agencyId: number | null; admin: boolean; url: string; title: Message; body: Message; params: Params;
+  key: string; tag: string; agencyId: number | null; url: string; title: Message; body: Message; params: Params;
 };
 
 export type Alarm = { key: string; title: string; body: string; url: string };
@@ -45,7 +45,7 @@ async function paymentAlerts(delay: number): Promise<Alert[]> {
     const late = left <= 0;
     const soon = !late && left <= PAYMENT_ALERT_MINUTES * 60_000;
     return {
-      alarm: true, key: `pay:${row.id}:${late ? "late" : soon ? "soon" : "new"}`, tag: `pay-${row.id}`, agencyId: row.agencyId, admin: true, url: "/tableau-de-bord",
+      alarm: true, key: `pay:${row.id}:${late ? "late" : soon ? "soon" : "new"}`, tag: `pay-${row.id}`, agencyId: row.agencyId, url: "/tableau-de-bord",
       title: late ? "Délai de paiement dépassé" : soon ? "Plus que {minutes} min pour payer" : "Rendez-vous à payer avant {deadline}",
       body: late ? "{client} : vérifiez sur TLScontact si le rendez-vous du {date} existe encore." : "{client}, rendez-vous du {date} {time}. Payez-le sur TLScontact.",
       params: { client: row.client, date: { day: row.date }, time: row.time, deadline: { clock: deadline }, minutes: Math.ceil(left / 60_000) },
@@ -55,10 +55,10 @@ async function paymentAlerts(delay: number): Promise<Alert[]> {
 
 async function emailAlerts(delay: number): Promise<Alert[]> {
   const rows = await getDb().select({ id: emails.id, receivedAt: emails.receivedAt, reason: emails.reason, agencyId: mailboxes.agencyId }).from(emails)
-    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .innerJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
     .where(and(eq(emails.status, "review"), gt(emails.receivedAt, recent()))).all();
   return rows.map((row) => ({
-    alarm: true, key: `email:${row.id}`, tag: `email-${row.id}`, agencyId: row.agencyId, admin: true, url: `/emails/${row.id}`,
+    alarm: true, key: `email:${row.id}`, tag: `email-${row.id}`, agencyId: row.agencyId, url: `/emails/${row.id}`,
     title: "Email TLScontact à vérifier vite",
     body: "{reason}. S'il y a un rendez-vous, il faut peut-être le payer avant le {deadline}.",
     params: { reason: { text: REVIEW_REASON[row.reason ?? "no_date"] }, deadline: { moment: payDeadline(row.receivedAt, delay) } },
@@ -73,7 +73,7 @@ async function infoAlerts(): Promise<Alert[]> {
     .leftJoin(clients, eq(clients.id, clientAddresses.clientId))
     .where(and(eq(emails.status, "info"), gt(emails.receivedAt, recent()))).all();
   return rows.map((row) => ({
-    key: `info:${row.id}`, tag: `info-${row.id}`, agencyId: row.agencyId, admin: true, url: `/emails/${row.id}`,
+    key: `info:${row.id}`, tag: `info-${row.id}`, agencyId: row.agencyId, url: `/emails/${row.id}`,
     title: "Email pour {client}", body: "{subject}", params: { client: row.client ?? row.address, subject: row.subject },
   }));
 }
@@ -83,7 +83,7 @@ async function silentAlerts(): Promise<Alert[]> {
   const rows = await getDb().select({ id: mailboxAccess.mailboxId, address: mailboxes.address, agencyId: mailboxes.agencyId, since: mailboxAccess.failedSince, error: mailboxAccess.lastError })
     .from(mailboxAccess).innerJoin(mailboxes, eq(mailboxes.id, mailboxAccess.mailboxId)).where(isSilent()).all();
   return rows.map((row) => ({
-    key: `box:${row.id}:${row.since?.getTime()}`, tag: `box-${row.id}`, agencyId: row.agencyId, admin: true, url: "/boites",
+    key: `box:${row.id}:${row.since?.getTime()}`, tag: `box-${row.id}`, agencyId: row.agencyId, url: "/boites",
     title: "Une boîte email ne répond plus", body: "{address} : ses nouveaux rendez-vous n'arrivent plus. Reconnectez-la.", params: { address: row.address },
   }));
 }
@@ -91,7 +91,7 @@ async function silentAlerts(): Promise<Alert[]> {
 async function requestAlerts(): Promise<Alert[]> {
   const rows = await getDb().select().from(agencyRequests).where(gt(agencyRequests.createdAt, recent())).all();
   return rows.map((row) => ({
-    key: `request:${row.id}`, tag: `request-${row.id}`, agencyId: null, admin: true, url: "/agences",
+    key: `request:${row.id}`, tag: `request-${row.id}`, agencyId: null, url: "/agences",
     title: "Une agence demande un compte.", body: "{name}, {city}", params: { name: row.agencyName, city: row.city },
   }));
 }
@@ -104,25 +104,24 @@ async function ticketAlerts(): Promise<Alert[]> {
   }).from(tickets).innerJoin(ticketMessages, eq(ticketMessages.ticketId, tickets.id))
     .where(and(ne(tickets.status, "closed"), gt(tickets.updatedAt, recent()))).groupBy(tickets.id).all();
   return rows.map((row) => ({
-    key: `ticket:${row.id}:${row.lastMessage}`, tag: `ticket-${row.id}`, agencyId: row.author === "admin" ? row.agencyId : null, admin: row.author === "agency", url: `/tickets/${row.id}`,
+    key: `ticket:${row.id}:${row.lastMessage}`, tag: `ticket-${row.id}`, agencyId: row.author === "admin" ? row.agencyId : null, url: `/tickets/${row.id}`,
     title: "Nouveau message", body: "{subject}", params: { subject: row.subject },
   }));
 }
 
-/** L'agence doit le voir elle-même. L'administrateur, lui, n'est plus sonné dès que l'agence s'en occupe. */
-const isSeen = (seen: Set<string>, key: string, role: Viewer["role"]) => seen.has(`agency ${key}`) || (role === "admin" && seen.has(`admin ${key}`));
-
 async function readSeen(alerts: Alert[]) {
   const keys = alerts.filter((alert) => alert.alarm).map((alert) => alert.key);
-  const rows = keys.length ? await getDb().select().from(seenAlarms).where(inArray(seenAlarms.key, keys)).all() : [];
-  return new Set(rows.map((row) => `${row.side} ${row.key}`));
+  const rows = keys.length ? await getDb().select().from(seenAlarms).where(and(eq(seenAlarms.side, "agency"), inArray(seenAlarms.key, keys))).all() : [];
+  return new Set(rows.map((row) => row.key));
 }
 
+/** Seule l'agence concernée est sonnée : l'administrateur gère les agences, pas leurs rendez-vous. */
 async function openAlarms(viewer: Viewer) {
+  if (viewer.role === "admin") return [];
   const delay = await getPaymentDelay();
-  const alerts = (await Promise.all([paymentAlerts(delay), emailAlerts(delay)])).flat().filter((alert) => viewer.role === "admin" || alert.agencyId === viewer.agencyId);
+  const alerts = (await Promise.all([paymentAlerts(delay), emailAlerts(delay)])).flat().filter((alert) => alert.agencyId === viewer.agencyId);
   const seen = await readSeen(alerts);
-  return alerts.filter((alert) => !isSeen(seen, alert.key, viewer.role));
+  return alerts.filter((alert) => !seen.has(alert.key));
 }
 
 /** Ce qui doit sonner maintenant sur les pages ouvertes de cette personne. */
@@ -162,7 +161,10 @@ async function claim(alerts: Alert[]) {
 /** Cherche ce qui mérite une notification et l'envoie aux comptes concernés. Une alarme revient tant que personne n'a réagi. */
 export async function dispatchAlerts() {
   const delay = await getPaymentDelay();
-  const alerts = await claim((await Promise.all([paymentAlerts(delay), emailAlerts(delay), infoAlerts(), silentAlerts(), requestAlerts(), ticketAlerts()])).flat());
+  const found = (await Promise.all([paymentAlerts(delay), emailAlerts(delay), infoAlerts(), silentAlerts(), requestAlerts(), ticketAlerts()])).flat();
+  // Les clients directs n'ont personne à prévenir : leurs alertes restent à envoyer, pour l'agence qui les reprendra.
+  const direct = await getDb().select({ id: agencies.id }).from(agencies).where(eq(agencies.isInternal, true)).get();
+  const alerts = await claim(found.filter((alert) => alert.agencyId === null || alert.agencyId !== direct?.id));
   if (!alerts.length) return;
   const seen = await readSeen(alerts);
 
@@ -172,7 +174,7 @@ export async function dispatchAlerts() {
     .where(and(eq(users.active, true), or(isNull(users.agencyId), eq(agencies.active, true)))).all();
 
   await Promise.all(receivers.map(async ({ device, role, agencyId }) => {
-    const mine = alerts.filter((alert) => (role === "admin" ? alert.admin : alert.agencyId === agencyId) && !isSeen(seen, alert.key, role));
+    const mine = alerts.filter((alert) => alert.agencyId === (role === "admin" ? null : agencyId) && !seen.has(alert.key));
     const { t } = createI18n(...localeOf(device.locale));
     const notices: Notice[] = mine.length > MAX_AT_ONCE
       ? [{ title: t("{count} alertes à traiter", { count: mine.length }), body: t("Ouvrez RdvVisa pour voir ce qui presse."), url: "/tableau-de-bord", tag: "resume", alarm: mine.some((alert) => alert.alarm) }]
@@ -190,10 +192,10 @@ const localeOf = (stored: string) => {
 };
 
 /** Notification d'essai, sur tous les appareils du compte. */
-export async function sendTest(userId: number) {
+export async function sendTest({ userId, role }: Pick<Viewer, "userId" | "role">) {
   const devices = await getDb().select().from(pushDevices).where(eq(pushDevices.userId, userId)).all();
   return sendToDevices(devices, (device) => {
     const { t } = createI18n(...localeOf(device.locale));
-    return { title: t("Tout fonctionne"), body: t("Vos alertes RdvVisa arriveront ici."), url: "/reglages", tag: "essai", alarm: true };
+    return { title: t("Tout fonctionne"), body: t("Vos alertes RdvVisa arriveront ici."), url: "/reglages", tag: "essai", alarm: role === "agency" || undefined };
   }, 300);
 }

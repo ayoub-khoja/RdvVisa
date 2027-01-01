@@ -62,8 +62,8 @@ export async function FirstSteps({ steps }: { steps: Step[] }) {
   );
 }
 
-export async function Waitlists({ rows, showAgency }: { rows: Awaited<ReturnType<typeof endingWaitlists>>; showAgency: boolean }) {
-  const { t, stored } = await getI18n();
+export async function Waitlists({ rows }: { rows: Awaited<ReturnType<typeof endingWaitlists>> }) {
+  const { t } = await getI18n();
   if (!rows.length) return null;
   return (
     <Panel title={t("Liste d'attente : fin des {days} jours", { days: WAITLIST_DAYS })} flush>
@@ -73,7 +73,7 @@ export async function Waitlists({ rows, showAgency }: { rows: Awaited<ReturnType
           const left = daysBetween(today(), addDays(client.waitlistedOn!, WAITLIST_DAYS));
           return (
             <li key={client.id} className="flex flex-wrap justify-between gap-2 px-5 py-3">
-              <span><Link href={`/clients/${client.id}`} className="font-semibold hover:underline">{client.fullName}</Link>{showAgency && <span className="text-ink-soft"> · {stored(client.agency)}</span>}</span>
+              <span><Link href={`/clients/${client.id}`} className="font-semibold hover:underline">{client.fullName}</Link></span>
               <span className={left < 0 ? "font-medium text-danger" : "font-medium text-warning"}>{left < 0 ? t("Dépassé de {left} j", { left: -left }) : left === 0 ? t("Dernier jour") : t("{left} j restants", { left })}</span>
             </li>
           );

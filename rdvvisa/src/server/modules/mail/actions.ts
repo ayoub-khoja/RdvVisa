@@ -14,7 +14,7 @@ import { dateField, emailField, idField, optionalText, requiredText, timeField }
 import { createClientAddress } from "./addresses";
 import { addConnectedMailbox, connectMailbox, disconnectMailbox, readAllMailboxes, readMailbox } from "./direct";
 import { ingestEmail } from "./ingest";
-import { addMailboxes, deleteMailbox } from "./mailboxes";
+import { deleteMailbox } from "./mailboxes";
 import { checkReception } from "./reception";
 import { ignoreEmail, resolveEmail } from "./service";
 
@@ -31,7 +31,7 @@ async function firstReading(id: number) {
   return { message: "Boîte connectée. {count} email(s) TLScontact trouvé(s).", params: { count: report ? report.registered + report.review + report.info : 0 } } as const;
 }
 
-/** L'agence ajoute et connecte sa boîte en une fois ; l'administrateur, lui, ajoute des listes pour n'importe quelle agence. */
+/** L'agence ajoute et connecte sa boîte en une fois. L'administrateur, lui, n'a pas de boîte. */
 export const addOwnMailboxAction = protectedAction("user", z.object({ ...accessFields, address: emailField }), async (viewer, { address, ...input }) => {
   if (viewer.role !== "agency") throw new UserError("Choisissez une agence.");
   await limitConnections(viewer);
@@ -69,21 +69,6 @@ export const checkReceptionAction = protectedAction("admin", z.object({}), async
   await checkReception();
   return { message: "Tout est prêt : les emails des clients arrivent directement." };
 });
-
-export const addMailboxesAction = protectedAction(
-  "admin",
-  z.object({ agencyId: idField, addresses: requiredText("Adresses", 20_000) }),
-  async (_viewer, { agencyId, addresses }) => {
-    const list = [...new Set(addresses.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
-    const invalid = list.find((address) => !emailField.safeParse(address).success);
-    if (invalid) throw new UserError("« {address} » n'est pas une adresse email.", { address: invalid });
-    const created = await addMailboxes(agencyId, list);
-    const existing = list.length - created;
-    return existing
-      ? { message: "{created} boîte(s) ajoutée(s), {existing} déjà enregistrée(s).", params: { created, existing } }
-      : { message: "{created} boîte(s) ajoutée(s).", params: { created } };
-  },
-);
 
 export const deleteMailboxAction = protectedAction("user", z.object({ id: idField }), async (viewer, { id }) => {
   await deleteMailbox(viewer, id);

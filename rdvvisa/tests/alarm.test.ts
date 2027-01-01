@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderTone, TONES } from "@/lib/alarm-tones";
+import { renderDrops, renderTone, TONES } from "@/lib/alarm-tones";
 
 const RATE = 48_000;
 
@@ -21,4 +21,12 @@ describe.each(TONES)("sonnerie $id", ({ id, seconds }) => {
       expect(Math.sqrt(part.reduce((sum, value) => sum + value * value, 0) / part.length)).toBeGreaterThan(0.05);
     }
   });
+});
+
+it("le son des codes est plus doux que l'alarme, et se termine dans le silence", () => {
+  const samples = renderDrops(RATE);
+  const peak = (part: Float32Array) => part.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  expect(peak(samples)).toBeCloseTo(0.4, 2);
+  expect(peak(samples.subarray(-RATE / 10))).toBeLessThan(0.01);
+  expect(peak(samples.subarray(0, 10))).toBeLessThan(0.1);
 });

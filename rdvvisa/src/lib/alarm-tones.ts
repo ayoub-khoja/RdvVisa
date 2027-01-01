@@ -1,9 +1,11 @@
 /** Sonneries propres à RdvVisa, calculées note par note : aucun fichier à télécharger, aucun droit à payer. */
 type Note = readonly [beat: number, midi: number, volume?: number];
 type Voice = (time: number, pitch: number) => number;
-type Tone = { id: string; label: string; hint: string; seconds: number; beat: number; echo: number; voice: Voice | "string"; ring: number; notes: readonly Note[] };
+type Sound = { seconds: number; beat: number; echo: number; voice: Voice | "string"; ring: number; notes: readonly Note[] };
+type Tone = Sound & { id: string; label: string; hint: string };
 
 const PEAK = 0.9;
+const SOFT_PEAK = 0.4;
 const partial = (time: number, pitch: number, volume: number, decay: number) => volume * Math.sin(2 * Math.PI * pitch * time) * Math.exp(-time / decay);
 
 /** Lame frappée, claire et ronde, comme un marimba de verre. */
@@ -12,6 +14,12 @@ const glass: Voice = (time, pitch) => partial(time, pitch, 1, 0.38) + partial(ti
 const chime: Voice = (time, pitch) => partial(time, pitch, 1, 0.75) + partial(time, pitch * 2.005, 0.45, 0.5) + partial(time, pitch * 3.01, 0.22, 0.3) + partial(time, pitch * 5.2, 0.1, 0.12);
 /** Son électronique brillant et court. */
 const neon: Voice = (time, pitch) => Math.exp(-time / 0.16) * (Math.sin(2 * Math.PI * pitch * time + 1.7 * Math.exp(-time / 0.07) * Math.sin(4 * Math.PI * pitch * time)) + 0.4 * Math.sin(2 * Math.PI * pitch * 1.005 * time));
+
+/** Goutte d'eau : une bulle ronde qui monte et s'éteint aussitôt. */
+const drop: Voice = (time, pitch) => Math.exp(-time / 0.11) * Math.sin(2 * Math.PI * pitch * (1.5 * time + 0.03 * Math.exp(-time / 0.06)));
+
+/** Lien d'activation ou code reçu. Trois gouttes, jouées une seule fois : impossible à confondre avec l'alarme. */
+const DROPS: Sound = { seconds: 2, beat: 0.16, echo: 0.16, voice: drop, ring: 0.7, notes: [[0, 72], [1, 76, 0.9], [2.5, 84, 0.8]] };
 
 /** La première sonne par défaut. */
 export const TONES = [
@@ -51,9 +59,8 @@ function pluck(pitch: number, length: number, rate: number) {
   return out.map((value) => value - (level += 0.005 * (value - level)));
 }
 
-/** Calcule une boucle sans coupure : la fin des dernières notes se prolonge sur le début. */
-export function renderTone(id: ToneId, rate: number) {
-  const tone: Tone = TONES.find((item) => item.id === id)!;
+/** Mélange les notes et leur écho. Ce qui dépasse la fin se prolonge sur le début : une boucle n'a pas de coupure. */
+function mix(tone: Sound, rate: number) {
   const samples = new Float32Array(Math.round(tone.seconds * rate));
   const length = Math.round(tone.ring * rate);
   for (const [beat, midi, volume = 1] of tone.notes) {
@@ -77,7 +84,20 @@ export function renderTone(id: ToneId, rate: number) {
       samples[at] = samples[at]! + dry[i]! * tone.echo * share;
     }
   }
+  return samples;
+}
+
+const loudestOf = (samples: Float32Array) => samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+
+export function renderDrops(rate: number) {
+  const samples = mix(DROPS, rate);
+  const loudest = loudestOf(samples);
+  return samples.map((value) => (SOFT_PEAK * value) / loudest);
+}
+
+export function renderTone(id: ToneId, rate: number) {
+  const samples = mix(TONES.find((item) => item.id === id)!, rate);
   // Compression légère : plus de présence sur un petit haut-parleur, sans jamais saturer.
-  const loudest = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  const loudest = loudestOf(samples);
   return samples.map((value) => (PEAK * Math.tanh((2 * value) / loudest)) / Math.tanh(2));
 }

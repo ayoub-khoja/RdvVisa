@@ -8,26 +8,27 @@ import { awaitsPayment } from "@/server/modules/appointments/service";
 import { isSilent } from "@/server/modules/mail/silent";
 import { agencies, agencyRequests, appointments, clients, emails, mailboxAccess, mailboxes, slotPayments, tickets } from "@/server/db/schema";
 
-/** Compteurs du menu et des alertes. Appelé à chaque page : uniquement des index. */
+/** Compteurs du menu et des alertes. Appelé à chaque page : uniquement des index. Les emails et les boîtes ne concernent que les agences. */
 export async function getCounters(viewer: Viewer) {
   const db = getDb();
+  const isAdmin = viewer.role === "admin";
   const [toConfirm, review, waiting, requests, toPay, latestEmail, silentBoxes] = await Promise.all([
     db.select({ value: count(), latest: sql<number>`coalesce(max(${appointments.id}), 0)` }).from(appointments)
     .where(and(eq(appointments.status, "to_confirm"), scopeTo(viewer, appointments.agencyId))).get(),
-    db.select({ value: count() }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    isAdmin ? undefined : db.select({ value: count() }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
     .where(and(eq(emails.status, "review"), scopeTo(viewer, mailboxes.agencyId))).get(),
     db.select({ value: count() }).from(tickets)
     .where(and(ne(tickets.status, "closed"), ne(tickets.lastAuthorRole, viewer.role), scopeTo(viewer, tickets.agencyId))).get(),
-    viewer.role === "admin" ? db.select({ value: count() }).from(agencyRequests).get() : undefined,
+    isAdmin ? db.select({ value: count() }).from(agencyRequests).get() : undefined,
     db.select({ value: count() }).from(slotPayments).innerJoin(appointments, eq(appointments.id, slotPayments.appointmentId))
     .where(and(awaitsPayment(), scopeTo(viewer, appointments.agencyId))).get(),
     // Change à chaque email reçu : les pages ouvertes se rafraîchissent, un code apparaît sans recharger.
-    db.select({ id: emails.id }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    isAdmin ? undefined : db.select({ id: emails.id }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
     .where(scopeTo(viewer, mailboxes.agencyId)).orderBy(desc(emails.id)).limit(1).get(),
-    db.select({ value: count() }).from(mailboxAccess).innerJoin(mailboxes, eq(mailboxes.id, mailboxAccess.mailboxId)).where(and(isSilent(), scopeTo(viewer, mailboxes.agencyId))).get(),
+    isAdmin ? undefined : db.select({ value: count() }).from(mailboxAccess).innerJoin(mailboxes, eq(mailboxes.id, mailboxAccess.mailboxId)).where(and(isSilent(), scopeTo(viewer, mailboxes.agencyId))).get(),
   ]);
   return {
-    toConfirm: toConfirm?.value ?? 0, latestAppointment: toConfirm?.latest ?? 0, emails: review?.value ?? 0, tickets: waiting?.value ?? 0,
+    toConfirm: toConfirm?.value ?? 0, latestAppointment: isAdmin ? 0 : toConfirm?.latest ?? 0, emails: review?.value ?? 0, tickets: waiting?.value ?? 0,
     requests: requests?.value ?? 0, toPay: toPay?.value ?? 0, latestEmail: latestEmail?.id ?? 0, silentBoxes: silentBoxes?.value ?? 0,
   };
 }

@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccountEmailNotice } from "@/components/account-email-notice";
 import { AlarmDialog } from "@/components/alarm";
 import { useToast } from "@/components/ui/toaster";
 import { useI18n } from "@/i18n/client";
 import { unlockSound } from "@/lib/alarm-sound";
 import type { Counters } from "@/server/modules/dashboard/service";
+import type { AccountEmail } from "@/server/modules/mail/service";
 import { seeAlarmsAction } from "@/server/modules/push/actions";
 import type { Alarm } from "@/server/modules/push/alerts";
 
@@ -16,7 +18,7 @@ const RINGING_INTERVAL_MS = 10_000;
 const CHANNEL = "rdvvisa-alarme";
 
 /** Garde la page ouverte à jour et fait sonner l'alarme. Les notifications, elles, arrivent même quand le site est fermé. */
-export function LiveUpdates({ counters, alarms: loaded }: { counters: Counters; alarms: Alarm[] }) {
+export function LiveUpdates({ counters, alarms: loaded, emails }: { counters: Counters; alarms: Alarm[]; emails: AccountEmail[] }) {
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -76,5 +78,5 @@ export function LiveUpdates({ counters, alarms: loaded }: { counters: Counters; 
     channel.close();
   }
 
-  return ringing ? <AlarmDialog alarms={alarms} onSeen={seen} /> : null;
+  return <><AccountEmailNotice emails={emails} ringing={ringing} />{ringing && <AlarmDialog alarms={alarms} onSeen={seen} />}</>;
 }
