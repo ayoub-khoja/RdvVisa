@@ -2,7 +2,7 @@ import { LogOut, ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AgencyLogo } from "@/components/agency-logo";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LanguageTabs } from "@/components/language-switcher";
 import { LiveUpdates } from "@/components/layout/live-updates";
 import { Logo } from "@/components/layout/logo";
 import { BottomNavigation, SideNavigation } from "@/components/layout/navigation";
@@ -34,13 +34,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <aside className="hidden bg-brand-900 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
         <div className="grid gap-4 px-5 pt-6 pb-5"><Logo className="text-2xl" /><div className="flex min-w-0 items-center gap-3">{viewer.role === "agency" && <AgencyLogo agencyId={viewer.agencyId} version={viewer.agencyLogo} className="max-h-14 max-w-22" />}{space}</div></div>
         <SideNavigation role={viewer.role} counters={counters} />
-        <div className="mt-auto border-t border-brand-800 px-5 py-4"><LanguageSwitcher full className="-ms-2.5 mb-2 h-10 text-brand-100 hover:bg-brand-800 hover:text-white has-focus-visible:outline-white" /><Account viewer={viewer} /></div>
+        <div className="mt-auto border-t border-brand-800 px-5 py-4"><LanguageTabs /><Account viewer={viewer} /></div>
       </aside>
       <div className="min-w-0">
         <main id="contenu" className="mx-auto w-full max-w-7xl px-4 pt-6 pb-28 sm:px-8 sm:pt-9 lg:pb-9">{children}</main>
         <LiveUpdates counters={counters} alarms={alarms} />
       </div>
-      <BottomNavigation role={viewer.role} counters={counters} account={<><LanguageSwitcher full className="-ms-2.5 mb-2 h-11 hover:bg-canvas" /><Account viewer={viewer} /></>} />
+      <BottomNavigation role={viewer.role} counters={counters} account={<><LanguageTabs /><Account viewer={viewer} /></>} />
     </div>
   );
 }

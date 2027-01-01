@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Logo } from "@/components/layout/logo";
 import { AGENCY_FEATURES, QUESTIONS, SCHENGEN, TRAVELLER_STEPS } from "@/components/vitrine/content";
 import { HeroScene } from "@/components/vitrine/hero-scene";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LanguageMenu } from "@/components/language-switcher";
 import { MobileMenu } from "@/components/vitrine/mobile-menu";
 import type { Locale } from "@/i18n/config";
 import { ltr, rich } from "@/i18n/rich";
@@ -56,7 +56,7 @@ export default async function HomePage() {
             {links.map((link) => <a key={link.href} href={link.href} className="rounded py-2 text-europe-100 hover:text-white focus-visible:outline-white">{link.label}</a>)}
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
-            <LanguageSwitcher className="h-10 hover:bg-white/10 has-focus-visible:outline-white max-[429px]:px-2" />
+            <LanguageMenu />
             <Link href="/connexion" className="inline-flex h-10 items-center rounded-lg bg-white px-4 font-semibold whitespace-nowrap max-[429px]:px-3 text-europe-900 hover:bg-europe-100 focus-visible:outline-white">{t("Connexion")}</Link>
             <MobileMenu links={links} />
           </div>

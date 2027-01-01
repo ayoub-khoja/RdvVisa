@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/layout/logo";
 import { getI18n } from "@/i18n/server";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LanguageMenu } from "@/components/language-switcher";
 import { HeroScene } from "@/components/vitrine/hero-scene";
 
 /** Deux moitiés sur grand écran : l'illustration de la page d'accueil, puis le formulaire. */
@@ -15,7 +15,7 @@ export default async function AccessLayout({ children }: { children: ReactNode }
         <div className="flex items-center justify-between gap-4">
           <Link href="/" aria-label={t("RdvVisa, page d'accueil")} className="rounded-lg focus-visible:outline-white"><Logo className="text-2xl" /></Link>
           <div className="flex items-center gap-1 sm:gap-3">
-          <LanguageSwitcher className="h-10 hover:bg-white/10 has-focus-visible:outline-white" />
+          <LanguageMenu />
           <Link href="/" className="inline-flex items-center gap-2 rounded-lg py-2 text-europe-100 hover:text-white focus-visible:outline-white"><ArrowLeft size={18} aria-hidden="true" className="rtl:-scale-x-100" />{t("Retour au site")}</Link>
           </div>
         </div>
