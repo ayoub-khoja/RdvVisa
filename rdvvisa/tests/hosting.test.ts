@@ -67,8 +67,8 @@ describe("sauvegarde et reprise", () => {
 
 describe("protection", () => {
   it("bloque après trop d'essais, même avec le bon code", async () => {
-    const attempt = (given: string) => guardAttempts([{ key: "test", max: 3 }], async () => sameSecret(given, "bon-code"), "Code incorrect.");
-    for (let index = 0; index < 3; index++) await expect(attempt("faux")).rejects.toThrow("Code incorrect.");
+    const attempt = (given: string) => guardAttempts([{ key: "test", max: 3 }], async () => sameSecret(given, "bon-code"), "Le code d'installation est incorrect.");
+    for (let index = 0; index < 3; index++) await expect(attempt("faux")).rejects.toThrow("Le code d'installation est incorrect.");
     await expect(attempt("bon-code")).rejects.toThrow("Trop d'essais");
   });
 

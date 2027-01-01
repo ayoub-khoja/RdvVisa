@@ -3,6 +3,7 @@
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { msg } from "@/i18n/translate";
 import { runAction, type ActionState } from "@/server/action";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createSession, destroySession, requireUser, revokeOtherSessions } from "@/server/auth/session";
@@ -45,7 +46,7 @@ export async function loginAction(_previous: ActionState, formData: FormData) {
 const signupSchema = z.object({
   agencyName: requiredText("Nom de l'agence", 100),
   contactName: requiredText("Responsable", 100),
-  phone: requiredText("Téléphone", 30).refine((value) => value.replace(/\D/g, "").length >= 8, "Téléphone : numéro incomplet."),
+  phone: requiredText("Téléphone", 30).refine((value) => value.replace(/\D/g, "").length >= 8, msg("Téléphone : numéro incomplet.")),
   city: requiredText("Ville", 60),
   email: emailField,
   password: passwordField,
@@ -100,7 +101,7 @@ export async function setupAction(_previous: ActionState, formData: FormData) {
 
 const restoreSchema = z.object({
   code: setupCode,
-  file: z.instanceof(File, { error: "Choisissez votre fichier de sauvegarde." }).refine((file) => file.size > 0, "Choisissez votre fichier de sauvegarde."),
+  file: z.instanceof(File, { error: msg("Choisissez votre fichier de sauvegarde.") }).refine((file) => file.size > 0, msg("Choisissez votre fichier de sauvegarde.")),
 });
 
 export async function restoreAction(_previous: ActionState, formData: FormData) {
@@ -113,8 +114,8 @@ export async function restoreAction(_previous: ActionState, formData: FormData) 
 
 const passwordSchema = z
   .object({ current: z.string().min(1, "Mot de passe actuel : champ obligatoire.").max(200), password: passwordField, confirmation: z.string() })
-  .refine((data) => data.password === data.confirmation, { path: ["confirmation"], message: "Les deux mots de passe sont différents." })
-  .refine((data) => data.password !== data.current, { path: ["password"], message: "Choisissez un mot de passe différent de l'actuel." });
+  .refine((data) => data.password === data.confirmation, { path: ["confirmation"], message: msg("Les deux mots de passe sont différents.") })
+  .refine((data) => data.password !== data.current, { path: ["password"], message: msg("Choisissez un mot de passe différent de l'actuel.") });
 
 export async function changePasswordAction(_previous: ActionState, formData: FormData) {
   const viewer = await requireUser();

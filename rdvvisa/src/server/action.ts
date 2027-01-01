@@ -1,10 +1,14 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
+import { getI18n } from "@/i18n/server";
+import type { Message, Params } from "@/i18n/translate";
 import { getViewer } from "./auth/session";
 import type { Viewer } from "./auth/viewer";
 import { UserError } from "./errors";
+import { runAlerts } from "./modules/push/alerts";
 
 export type ActionState = {
   ok: boolean;
@@ -14,7 +18,7 @@ export type ActionState = {
   credentials?: { email: string; password: string };
 } | null;
 
-type Result = { message: string; credentials?: { email: string; password: string } };
+type Result = { message: Message; params?: Params; credentials?: { email: string; password: string } };
 type AdminViewer = Extract<Viewer, { role: "admin" }>;
 type ViewerFor<R> = R extends "admin" ? AdminViewer : Viewer;
 
@@ -24,6 +28,7 @@ export async function runAction<S extends z.ZodType>(
   formData: FormData,
   handler: (input: z.output<S>) => Result | Promise<Result>,
 ): Promise<ActionState> {
+  const { t, issue } = await getI18n();
   const raw: Record<string, unknown> = {};
   for (const key of new Set(formData.keys())) {
     const values = formData.getAll(key);
@@ -32,18 +37,19 @@ export async function runAction<S extends z.ZodType>(
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const fields: Record<string, string> = {};
-    for (const issue of parsed.error.issues) fields[String(issue.path[0] ?? "")] ??= issue.message;
-    return { ok: false, message: Object.values(fields)[0] ?? "Formulaire incomplet.", fields };
+    for (const { path, message } of parsed.error.issues) fields[String(path[0] ?? "")] ??= issue(message);
+    return { ok: false, message: Object.values(fields)[0] ?? t("Formulaire incomplet."), fields };
   }
   try {
-    const result = await handler(parsed.data);
+    const { message, params, credentials } = await handler(parsed.data);
+    after(runAlerts);
     revalidatePath("/", "layout");
-    return { ok: true, ...result };
+    return { ok: true, message: t(message, params), credentials };
   } catch (error) {
     unstable_rethrow(error);
-    if (error instanceof UserError) return { ok: false, message: error.message };
+    if (error instanceof UserError) return { ok: false, message: t(error.text, error.params) };
     console.error("[action]", error);
-    return { ok: false, message: "Une erreur est survenue. Réessayez dans un instant." };
+    return { ok: false, message: t("Une erreur est survenue. Réessayez dans un instant.") };
   }
 }
 
@@ -55,9 +61,10 @@ export function protectedAction<R extends "admin" | "user", S extends z.ZodType>
 ) {
   return async (_previous: ActionState, formData: FormData): Promise<ActionState> => {
     const viewer = await getViewer();
-    if (!viewer) return { ok: false, message: "Votre session a expiré. Reconnectez-vous." };
-    if (viewer.mustChangePassword) return { ok: false, message: "Choisissez d'abord votre nouveau mot de passe." };
-    if (role === "admin" && viewer.role !== "admin") return { ok: false, message: "Action réservée à l'administrateur." };
+    const { t } = await getI18n();
+    if (!viewer) return { ok: false, message: t("Votre session a expiré. Reconnectez-vous.") };
+    if (viewer.mustChangePassword) return { ok: false, message: t("Choisissez d'abord votre nouveau mot de passe.") };
+    if (role === "admin" && viewer.role !== "admin") return { ok: false, message: t("Action réservée à l'administrateur.") };
     return runAction(schema, formData, (input) => handler(viewer as ViewerFor<R>, input));
   };
 }

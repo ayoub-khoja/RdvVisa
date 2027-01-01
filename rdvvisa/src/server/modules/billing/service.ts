@@ -1,8 +1,8 @@
 import "server-only";
 import { and, asc, count, desc, eq, gt, gte, lt, sql, sum, type SQL } from "drizzle-orm";
 import { PAGE_SIZE, type ChargeStatus, type PaymentMethod } from "@/lib/constants";
-import { addMonths, formatMonth, today } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { createFormatters } from "@/i18n/format";
+import { addMonths, today } from "@/lib/dates";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
 import { agencies, charges, payments } from "@/server/db/schema";
@@ -95,7 +95,7 @@ export async function createCharge(input: { agencyId: number; label: string; amo
   return (await getDb().insert(charges).values(input).returning({ id: charges.id }).get()).id;
 }
 
-/** Un abonnement par agence active et par mois. Relancer la même opération n'ajoute rien. */
+/** Un abonnement par agence active et par mois. Relancer la même opération n'ajoute rien. Libellé en français dans la base, traduit à l'affichage. */
 export function createMonthlyCharges(month: string) {
   return getDb().transaction(async (tx) => {
     const payers = await tx.select().from(agencies)
@@ -103,7 +103,7 @@ export function createMonthlyCharges(month: string) {
     let created = 0;
     for (const agency of payers) {
       created += (await tx.insert(charges).values({
-        agencyId: agency.id, label: `Abonnement ${formatMonth(month)}`, amount: agency.monthlyFee, dueDate: `${month}-05`, period: month,
+        agencyId: agency.id, label: `Abonnement ${createFormatters("fr").formatMonth(month)}`, amount: agency.monthlyFee, dueDate: `${month}-05`, period: month,
       }).onConflictDoNothing().run()).rowsAffected;
     }
     return { created, payers: payers.length };
@@ -117,7 +117,7 @@ export async function addPayment(input: { chargeId: number; amount: number; meth
     if (!charge || charge.cancelled) throw new UserError("Cette échéance n'accepte plus de paiement.");
     if (input.amount <= 0) throw new UserError("Le montant doit être supérieur à zéro.");
     const remaining = charge.amount - charge.paid;
-    if (input.amount > remaining) throw new UserError(`Il ne reste que ${formatMoney(remaining)} à payer.`);
+    if (input.amount > remaining) throw new UserError("Il ne reste que {amount} à payer.", { amount: { money: remaining } });
     await tx.insert(payments).values(input).run();
   });
 }

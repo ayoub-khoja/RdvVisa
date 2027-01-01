@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   APPOINTMENT_STATUS, CLIENT_STATUS, EMAIL_STATUS, PAYMENT_METHOD, REVIEW_REASON, TICKET_PRIORITY, TICKET_STATUS,
   keysOf,
@@ -132,6 +132,17 @@ export const appointments = sqliteTable("appointments", {
   index("appointments_client_idx").on(t.clientId),
 ]);
 
+/**
+ * Paiement demandé par TLScontact pour garder un rendez-vous. Absent quand rien n'est à payer.
+ * L'heure limite n'est pas stockée : elle suit le délai choisi dans les réglages.
+ */
+export const slotPayments = sqliteTable("slot_payments", {
+  appointmentId: integer("appointment_id").primaryKey().references(() => appointments.id, { onDelete: "cascade" }),
+  /** Réception de l'email, et non sa lecture : c'est elle qui lance le délai. */
+  assignedAt: timestamp("assigned_at").notNull(),
+  paidAt: timestamp("paid_at"),
+});
+
 export const charges = sqliteTable("charges", {
   id: id(),
   agencyId: agencyId(),
@@ -198,3 +209,42 @@ export const failedAttempts = sqliteTable("failed_attempts", {
   count: integer("count").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
 });
+
+/** Une seule ligne (id = 1) : choix de l'administrateur. */
+export const preferences = sqliteTable("preferences", {
+  id: integer("id").primaryKey(),
+  /** Minutes laissées par TLScontact pour payer un rendez-vous. */
+  paymentDelay: integer("payment_delay").notNull(),
+});
+
+/** Une seule ligne (id = 1) : clés qui signent les notifications. Créées toutes seules, la clé privée est chiffrée. */
+export const pushKeys = sqliteTable("push_keys", {
+  id: integer("id").primaryKey(),
+  publicKey: text("public_key").notNull(),
+  privateKeyEncrypted: text("private_key_encrypted").notNull(),
+});
+
+/** Un appareil qui reçoit les notifications d'un compte. */
+export const pushDevices = sqliteTable("push_devices", {
+  /** Empreinte de l'adresse, gardée aussi dans un cookie de l'appareil. */
+  id: text("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  locale: text("locale").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("push_devices_user_idx").on(t.userId)]);
+
+/** Notifications déjà envoyées : chacune ne part qu'une fois, même avec plusieurs serveurs. */
+export const sentAlerts = sqliteTable("sent_alerts", {
+  key: text("key").primaryKey(),
+  sentAt: timestamp("sent_at").notNull(),
+});
+
+/** Alarmes arrêtées par « J'ai vu », d'un côté ou de l'autre. */
+export const seenAlarms = sqliteTable("seen_alarms", {
+  key: text("key").notNull(),
+  side: text("side", { enum: ["admin", "agency"] }).notNull(),
+  seenAt: timestamp("seen_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.key, t.side] })]);

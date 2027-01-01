@@ -1,11 +1,11 @@
 import "server-only";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt } from "drizzle-orm";
 import { PAGE_SIZE, type EmailStatus } from "@/lib/constants";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
 import { agencies, appointments, clients, emails, mailboxes } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
-import { registerAppointment, type Slot } from "@/server/modules/appointments/service";
+import { registerAppointment, URGENT_MS, type Slot } from "@/server/modules/appointments/service";
 import { getOwnedClient } from "@/server/modules/clients/service";
 import { candidateClients } from "./ingest";
 import { matchClients } from "./matcher";
@@ -35,6 +35,16 @@ export async function listEmails(viewer: Viewer, { status, page = 1 }: { status?
   return { rows, total };
 }
 
+/** Emails récents à vérifier : chacun cache peut-être un rendez-vous à payer. */
+export function urgentEmails(viewer: Viewer, limit: number) {
+  return getDb().select({ id: emails.id, subject: emails.subject, receivedAt: emails.receivedAt, reason: emails.reason, mailbox: mailboxes.address, agency: agencies.name })
+    .from(emails)
+    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .leftJoin(agencies, eq(agencies.id, mailboxes.agencyId))
+    .where(and(eq(emails.status, "review"), gt(emails.receivedAt, new Date(Date.now() - URGENT_MS)), scopeTo(viewer, mailboxes.agencyId)))
+    .orderBy(asc(emails.receivedAt)).limit(limit).all();
+}
+
 /** Email complet, avec les clients probables recalculés sur les données actuelles. */
 export async function getEmail(viewer: Viewer, id: number) {
   const db = getDb();
@@ -58,8 +68,8 @@ export async function resolveEmail(viewer: Viewer, id: number, clientIds: number
     for (const clientId of new Set(clientIds)) {
       const client = await getOwnedClient(tx, viewer, clientId);
       if (row.agencyId && client.agencyId !== row.agencyId) throw new UserError("Ce client appartient à une autre agence.");
-      if (client.status === "closed") throw new UserError(`Le dossier de ${client.fullName} est fermé.`);
-      await registerAppointment(tx, client, slot, { emailId: id });
+      if (client.status === "closed") throw new UserError("Le dossier de {name} est fermé.", { name: client.fullName });
+      await registerAppointment(tx, client, slot, { emailId: id, payFrom: row.email.receivedAt });
     }
     await tx.update(emails).set({ status: "processed", foundDate: slot.date, foundTime: slot.time || null }).where(eq(emails.id, id)).run();
   });

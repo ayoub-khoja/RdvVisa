@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useI18n } from "@/i18n/client";
 import { useFieldError } from "./action-form";
 
 const CONTROL =
@@ -31,21 +32,22 @@ export function TextField({ label, hint, ...props }: Common & Omit<ComponentProp
   const control = useControl({ name: props.name, hint });
   return (
     <FieldShell label={label} name={props.name} hint={hint} id={control.id}>
-      <input {...props} {...control} className={`${CONTROL} h-10 file:mr-3 file:h-full file:font-medium`} />
+      <input {...props} {...control} className={`${CONTROL} h-10 file:me-3 file:h-full file:font-medium`} />
     </FieldShell>
   );
 }
 
 /** Mot de passe, avec un bouton pour relire ce que l'on a tapé. */
 export function PasswordField({ label, hint, ...props }: Common & Omit<ComponentProps<"input">, "name" | "type">) {
+  const { t } = useI18n();
   const control = useControl({ name: props.name, hint });
   const [visible, setVisible] = useState(false);
   return (
     <FieldShell label={label} name={props.name} hint={hint} id={control.id}>
       <div className="relative">
-        <input {...props} {...control} type={visible ? "text" : "password"} className={`${CONTROL} h-10 pr-12`} />
-        <button type="button" onClick={() => setVisible(!visible)} aria-pressed={visible} aria-label={`Afficher : ${label}`}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-ink-soft hover:text-ink">
+        <input {...props} {...control} type={visible ? "text" : "password"} className={`${CONTROL} h-10 pe-12`} />
+        <button type="button" onClick={() => setVisible(!visible)} aria-pressed={visible} aria-label={t("Afficher : {label}", { label })}
+          className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-lg text-ink-soft hover:text-ink">
           {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </button>
       </div>

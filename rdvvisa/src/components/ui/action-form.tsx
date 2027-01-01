@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, startTransition, useActionState, useContext, useRef, useTransition, type FormEvent, type ReactNode } from "react";
+import { useI18n } from "@/i18n/client";
 import type { ActionState } from "@/server/action";
 import { Button, type ButtonStyle } from "./button";
 import { useModal } from "./modal";
@@ -59,20 +60,21 @@ export function SubmitButton({ children, ...style }: ButtonStyle & { children: R
 }
 
 function Credentials({ message, email, password }: { message: string; email: string; password: string }) {
+  const { t } = useI18n();
   const toast = useToast();
   const modal = useModal();
-  const text = `RdvVisa\nEmail : ${email}\nMot de passe provisoire : ${password}`;
-  const copy = () => navigator.clipboard.writeText(text).then(() => toast("Accès copiés."), () => toast("Copie impossible : sélectionnez le texte."));
+  const text = t("RdvVisa\nEmail : {email}\nMot de passe provisoire : {password}", { email, password });
+  const copy = () => navigator.clipboard.writeText(text).then(() => toast(t("Accès copiés.")), () => toast(t("Copie impossible : sélectionnez le texte.")));
   return (
     <div className="grid gap-4">
-      <p>{message} Transmettez ces accès à la personne. Ils ne seront plus affichés ensuite.</p>
+      <p>{message} {t("Transmettez ces accès à la personne. Ils ne seront plus affichés ensuite.")}</p>
       <dl className="grid gap-2 rounded-lg bg-canvas p-4">
-        <div><dt className="text-sm text-ink-soft">Email</dt><dd className="font-medium break-all">{email}</dd></div>
-        <div><dt className="text-sm text-ink-soft">Mot de passe provisoire</dt><dd className="font-mono text-lg select-all">{password}</dd></div>
+        <div><dt className="text-sm text-ink-soft">{t("Email")}</dt><dd className="font-medium break-all">{email}</dd></div>
+        <div><dt className="text-sm text-ink-soft">{t("Mot de passe provisoire")}</dt><dd className="font-mono text-lg select-all">{password}</dd></div>
       </dl>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={copy}>Copier les accès</Button>
-        {modal && <Button variant="secondary" onClick={modal.close}>Terminé</Button>}
+        <Button onClick={copy}>{t("Copier les accès")}</Button>
+        {modal && <Button variant="secondary" onClick={modal.close}>{t("Terminé")}</Button>}
       </div>
     </div>
   );

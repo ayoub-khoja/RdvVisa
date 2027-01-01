@@ -29,6 +29,20 @@
       "when": 1798818811281,
       "tag": "0003_agency_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798820767255,
+      "tag": "0004_urgent_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798824875236,
+      "tag": "0005_alarms",
+      "breakpoints": true
     }
   ]
 }

@@ -84,3 +84,10 @@ export type Tone = "neutral" | "warning" | "success" | "info" | "danger" | "mute
 export function keysOf<K extends string>(record: Record<K, unknown>) {
   return Object.keys(record) as [K, ...K[]];
 }
+
+/** Minutes laissées pour payer un rendez-vous attribué par TLScontact. Réglable par l'administrateur. */
+export const PAYMENT_DELAY = { default: 120, min: 15, max: 1440 } as const;
+/** Minutes restantes à partir desquelles un paiement devient très pressé. */
+export const PAYMENT_ALERT_MINUTES = 30;
+
+export const payDeadline = (assignedAt: Date, delayMinutes: number) => new Date(assignedAt.getTime() + delayMinutes * 60_000);

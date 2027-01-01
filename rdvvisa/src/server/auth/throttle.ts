@@ -3,6 +3,7 @@ import { and, gt, inArray, lt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getDb } from "@/server/db";
 import { failedAttempts } from "@/server/db/schema";
+import type { Message } from "@/i18n/translate";
 import { UserError } from "@/server/errors";
 
 const WINDOW_MS = 15 * 60_000;
@@ -33,7 +34,7 @@ export async function limitUses(action: string, max: { perAddress: number; total
 }
 
 /** Exécute la vérification, compte l'échec et refuse de continuer au-delà de la limite. */
-export async function guardAttempts(limits: Limit[], verify: () => Promise<boolean>, refusal: string) {
+export async function guardAttempts(limits: Limit[], verify: () => Promise<boolean>, refusal: Message) {
   const db = getDb();
   const keys = limits.map((limit) => limit.key);
   const now = new Date();

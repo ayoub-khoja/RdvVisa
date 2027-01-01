@@ -1,5 +1,5 @@
 import { missingSettings, requiredEnv, isOnline } from "@/server/env";
-import { syncMailIfDue } from "@/server/modules/mail/sync";
+import { runBackgroundTasks } from "@/server/background";
 import { sameSecret } from "@/server/secrets";
 
 export const maxDuration = 60;
@@ -10,6 +10,6 @@ export async function GET(request: Request) {
   if (!sameSecret(request.headers.get("authorization") ?? "", `Bearer ${requiredEnv("CRON_SECRET")}`)) {
     return new Response("Accès refusé", { status: 401 });
   }
-  await syncMailIfDue();
+  await runBackgroundTasks();
   return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

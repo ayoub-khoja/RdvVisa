@@ -7,6 +7,7 @@ import { cache } from "react";
 import { getDb } from "@/server/db";
 import { missingSettings } from "@/server/env";
 import { agencies, agencyLogos, sessions, users } from "@/server/db/schema";
+import { forgetThisDevice, keepOnlyThisDevice } from "./device";
 import type { Viewer } from "./viewer";
 
 const COOKIE = "rdvvisa_session";
@@ -30,6 +31,7 @@ export async function createSession(userId: number) {
 }
 
 export async function destroySession() {
+  await forgetThisDevice();
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (token) await getDb().delete(sessions).where(eq(sessions.tokenHash, hashToken(token))).run();
@@ -40,6 +42,7 @@ export async function destroySession() {
 export async function revokeOtherSessions(userId: number) {
   const token = (await cookies()).get(COOKIE)?.value ?? "";
   await getDb().delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hashToken(token)))).run();
+  await keepOnlyThisDevice(userId);
 }
 
 /** Lu une seule fois par requête grâce à `cache`. */

@@ -1,3 +1,5 @@
+import { getI18n } from "@/i18n/server";
+import type { Message } from "@/i18n/translate";
 import type { Tone } from "@/lib/constants";
 
 const TONES: Record<Tone, string> = {
@@ -9,6 +11,7 @@ const TONES: Record<Tone, string> = {
   muted: "bg-canvas text-ink-soft",
 };
 
-export function Badge({ label, tone }: { label: string; tone: Tone }) {
-  return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-medium ${TONES[tone]}`}>{label}</span>;
+export async function Badge({ label, tone }: { label: Message; tone: Tone }) {
+  const { t } = await getI18n();
+  return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-medium ${TONES[tone]}`}>{t(label)}</span>;
 }

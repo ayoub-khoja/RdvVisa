@@ -22,13 +22,13 @@ export const createAgencyAction = protectedAction(
   z.object({ ...agencyFields, contactName: requiredText("Responsable"), email: emailField }),
   async (_viewer, { email, ...agency }) => {
     const { password } = await createAgency(agency, { name: agency.contactName, email });
-    return { message: `${agency.name} est créée.`, credentials: { email, password } };
+    return { message: "{name} est créée.", params: { name: agency.name }, credentials: { email, password } };
   },
 );
 
 export const approveRequestAction = protectedAction("admin", z.object({ id: idField, monthlyFee: moneyField }), async (_viewer, { id, monthlyFee }) => {
   const agency = await approveRequest(id, monthlyFee);
-  return { message: `${agency.name} est validée. Prévenez-la : elle peut se connecter.` };
+  return { message: "{name} est validée. Prévenez-la : elle peut se connecter.", params: { name: agency.name } };
 });
 
 export const refuseRequestAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
@@ -62,7 +62,7 @@ export const createUserAction = protectedAction(
   z.object({ agencyId: idField, name: requiredText("Nom"), email: emailField }),
   async (_viewer, { agencyId, ...account }) => {
     const password = await createAgencyUser(agencyId, account);
-    return { message: `Compte de ${account.name} créé.`, credentials: { email: account.email, password } };
+    return { message: "Compte de {name} créé.", params: { name: account.name }, credentials: { email: account.email, password } };
   },
 );
 

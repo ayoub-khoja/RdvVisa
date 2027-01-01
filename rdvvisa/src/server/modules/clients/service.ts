@@ -1,10 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, like, sql } from "drizzle-orm";
 import { PAGE_SIZE, type ClientStatus } from "@/lib/constants";
 import { normalize, normalizeReference } from "@/lib/text";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
-import { agencies, appointments, clients, mailboxes } from "@/server/db/schema";
+import { agencies, appointments, clients, mailboxes, slotPayments } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 
 export type ClientInput = {
@@ -86,11 +86,11 @@ export function importClients(viewer: Viewer, requestedAgency: number | null, ro
     const added: (typeof clients.$inferInsert)[] = [];
     rows.forEach((cells, index) => {
       const [fullName = "", reference = "", phone = "", mailbox = "", date = ""] = cells;
-      const line = `Ligne ${index + 1}`;
-      if (!fullName) throw new UserError(`${line} : le nom manque.`);
-      if (fullName.length > 200 || reference.length > 60 || phone.length > 60) throw new UserError(`${line} : texte trop long.`);
+      const line = index + 1;
+      if (!fullName) throw new UserError("Ligne {line} : le nom manque.", { line });
+      if (fullName.length > 200 || reference.length > 60 || phone.length > 60) throw new UserError("Ligne {line} : texte trop long.", { line });
       const mailboxId = mailbox ? boxes.get(mailbox.toLowerCase()) : null;
-      if (mailboxId === undefined) throw new UserError(`${line} : la boîte ${mailbox} n'est pas enregistrée pour cette agence.`);
+      if (mailboxId === undefined) throw new UserError("Ligne {line} : la boîte {mailbox} n'est pas enregistrée pour cette agence.", { line, mailbox });
       const key = `${normalize(fullName)}|${normalizeReference(reference)}`;
       if (references.has(key)) return;
       references.add(key);
@@ -136,7 +136,8 @@ export async function getClient(viewer: Viewer, id: number) {
     .leftJoin(mailboxes, eq(mailboxes.id, clients.mailboxId))
     .where(and(eq(clients.id, id), scopeTo(viewer, clients.agencyId))).get();
   if (!client) return null;
-  const history = await db.select().from(appointments).where(eq(appointments.clientId, id)).orderBy(desc(appointments.id)).all();
+  const history = await db.select({ ...getTableColumns(appointments), assignedAt: slotPayments.assignedAt, paidAt: slotPayments.paidAt })
+    .from(appointments).leftJoin(slotPayments, eq(slotPayments.appointmentId, appointments.id)).where(eq(appointments.clientId, id)).orderBy(desc(appointments.id)).all();
   return { ...client, history };
 }
 

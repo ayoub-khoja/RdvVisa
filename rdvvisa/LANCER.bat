@@ -26,17 +26,17 @@ if not exist data if defined ANCIEN (
   xcopy "%ANCIEN%" "data" /e /i /q >nul
   if errorlevel 1 goto reprise
 )
-if not exist node_modules\.rdvvisa-1.1.0 (
+if not exist node_modules\.rdvvisa-1.3.0 (
   echo Installation, quelques minutes...
   call npm ci --no-audit --no-fund
   if errorlevel 1 goto erreur
-  echo ok> node_modules\.rdvvisa-1.1.0
+  echo ok> node_modules\.rdvvisa-1.3.0
 )
-if not exist .next\rdvvisa-1.6.0 (
+if not exist .next\rdvvisa-1.10.0 (
   echo Preparation de RdvVisa...
   call npm run build
   if errorlevel 1 goto erreur
-  echo ok> .next\rdvvisa-1.6.0
+  echo ok> .next\rdvvisa-1.10.0
 )
 echo.
 echo RdvVisa demarre sur http://localhost:3100

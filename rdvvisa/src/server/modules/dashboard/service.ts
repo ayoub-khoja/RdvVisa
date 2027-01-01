@@ -4,12 +4,13 @@ import { WAITLIST_ALERT_DAYS, WAITLIST_DAYS, type ClientStatus } from "@/lib/con
 import { addDays, today } from "@/lib/dates";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
-import { agencies, agencyRequests, appointments, clients, emails, mailboxes, tickets } from "@/server/db/schema";
+import { awaitsPayment } from "@/server/modules/appointments/service";
+import { agencies, agencyRequests, appointments, clients, emails, mailboxes, slotPayments, tickets } from "@/server/db/schema";
 
 /** Compteurs du menu et des alertes. Appelé à chaque page : uniquement des index. */
 export async function getCounters(viewer: Viewer) {
   const db = getDb();
-  const [toConfirm, review, waiting, requests] = await Promise.all([
+  const [toConfirm, review, waiting, requests, toPay] = await Promise.all([
     db.select({ value: count(), latest: sql<number>`coalesce(max(${appointments.id}), 0)` }).from(appointments)
     .where(and(eq(appointments.status, "to_confirm"), scopeTo(viewer, appointments.agencyId))).get(),
     db.select({ value: count() }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
@@ -17,10 +18,12 @@ export async function getCounters(viewer: Viewer) {
     db.select({ value: count() }).from(tickets)
     .where(and(ne(tickets.status, "closed"), ne(tickets.lastAuthorRole, viewer.role), scopeTo(viewer, tickets.agencyId))).get(),
     viewer.role === "admin" ? db.select({ value: count() }).from(agencyRequests).get() : undefined,
+    db.select({ value: count() }).from(slotPayments).innerJoin(appointments, eq(appointments.id, slotPayments.appointmentId))
+    .where(and(awaitsPayment(), scopeTo(viewer, appointments.agencyId))).get(),
   ]);
   return {
     toConfirm: toConfirm?.value ?? 0, latestAppointment: toConfirm?.latest ?? 0, emails: review?.value ?? 0, tickets: waiting?.value ?? 0,
-    requests: requests?.value ?? 0,
+    requests: requests?.value ?? 0, toPay: toPay?.value ?? 0,
   };
 }
 

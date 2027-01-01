@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   // Modules natifs ou Node purs : chargés depuis node_modules, pas empaquetés.
-  serverExternalPackages: ["@libsql/client", "libsql", "imapflow", "mailparser"],
+  serverExternalPackages: ["@libsql/client", "libsql", "imapflow", "mailparser", "web-push"],
   // Un fichier de sauvegarde passe par un formulaire ; Vercel refuse au-delà de 4,5 Mo.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   poweredByHeader: false,

@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { count, eq } from "drizzle-orm";
-import { addDays, formatLongDate, today } from "@/lib/dates";
+import { createFormatters } from "@/i18n/format";
+import { addDays, today } from "@/lib/dates";
 import { hashPassword } from "@/server/auth/password";
 import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
@@ -11,6 +12,8 @@ import { createClient } from "@/server/modules/clients/service";
 import { ingestEmail } from "@/server/modules/mail/ingest";
 import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { createTicket } from "@/server/modules/tickets/service";
+
+const formatters = createFormatters("fr");
 
 export const DEMO_PASSWORD = "demo-rdvvisa";
 
@@ -46,12 +49,12 @@ export async function loadDemo() {
       });
       const day = addDays(now, 4 + index * 3 + position * 5);
       const send = (subject: string, body: string) => ingestEmail({
-        messageId: `demo-${randomUUID()}`, sender: "exemple@tlscontact.com", recipients: [box.address], subject, body, receivedAt: new Date(),
+        messageId: `demo-${randomUUID()}`, sender: "exemple@tlscontact.com", recipients: [box.address], subject, body, receivedAt: new Date(Date.now() - [25, 100, 0, 140, 40, 0][position]! * 60_000),
       });
       if (position < 2 || position === 3) {
-        await send("[Exemple] Votre rendez-vous", `Bonjour ${fullName},\n\nRéférence : ${reference}\nVotre rendez-vous : ${formatLongDate(day)} à ${9 + position}:30\nCentre : Tunis\n\nCeci est un email inventé.`);
+        await send("[Exemple] Votre rendez-vous", `Bonjour ${fullName},\n\nRéférence : ${reference}\nVotre rendez-vous : ${formatters.formatLongDate(day)} à ${9 + position}:30\nCentre : Tunis\n\nCeci est un email inventé.`);
       } else if (position === 4) {
-        await send("[Exemple] Rendez-vous attribué", `Bonjour,\n\nUn rendez-vous est attribué le ${formatLongDate(day)} à 11h15.\nCentre : Tunis\n\nCeci est un email inventé, sans nom ni référence.`);
+        await send("[Exemple] Rendez-vous attribué", `Bonjour,\n\nUn rendez-vous est attribué le ${formatters.formatLongDate(day)} à 11h15.\nCentre : Tunis\n\nCeci est un email inventé, sans nom ni référence.`);
       }
     }
 
@@ -76,6 +79,8 @@ const DEMO = "(SELECT id FROM agencies WHERE is_demo = 1)";
  * Chaque table est citée : certaines bases Turso n'appliquent pas « ON DELETE CASCADE ».
  */
 export const DEMO_REMOVAL = [
+  `DELETE FROM slot_payments WHERE appointment_id IN (SELECT id FROM appointments WHERE agency_id IN ${DEMO})`,
+  `DELETE FROM push_devices WHERE user_id IN (SELECT id FROM users WHERE agency_id IN ${DEMO})`,
   `DELETE FROM ticket_messages WHERE ticket_id IN (SELECT id FROM tickets WHERE agency_id IN ${DEMO})`,
   `DELETE FROM payments WHERE charge_id IN (SELECT id FROM charges WHERE agency_id IN ${DEMO})`,
   `DELETE FROM appointments WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,

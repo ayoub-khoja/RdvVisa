@@ -3,6 +3,7 @@
 import { ImageUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { useFieldError } from "@/components/ui/action-form";
+import { useI18n } from "@/i18n/client";
 import { Button } from "@/components/ui/button";
 
 const MAX_WIDTH = 480;
@@ -43,6 +44,7 @@ async function prepareLogo(file: File) {
 }
 
 export function LogoField({ current }: { current: string | null }) {
+  const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [problem, setProblem] = useState("");
@@ -62,25 +64,25 @@ export function LogoField({ current }: { current: string | null }) {
       setValue(await prepareLogo(file));
       setProblem("");
     } catch {
-      setProblem("Cette image ne s'ouvre pas. Choisissez un fichier PNG, JPG ou WebP.");
+      setProblem(t("Cette image ne s'ouvre pas. Choisissez un fichier PNG, JPG ou WebP."));
     }
   }
 
   return (
     <div className="grid gap-1.5">
-      <p className="font-medium">Logo</p>
+      <p className="font-medium">{t("Logo")}</p>
       <div className="flex flex-wrap items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local, pas encore sur le serveur */}
-        {preview ? <img src={preview} alt="Logo choisi" className="max-h-16 max-w-44 rounded-md" />
+        {preview ? <img src={preview} alt={t("Logo choisi")} className="max-h-16 max-w-44 rounded-md" />
           : <span className="grid h-16 w-24 place-items-center rounded-md bg-brand-50 text-brand-700"><ImageUp size={24} aria-hidden="true" /></span>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => input.current?.click()}>{preview ? "Changer le logo" : "Choisir un logo"}</Button>
-          {preview && <Button variant="danger" onClick={() => setValue(current ? "retirer" : "")}>Retirer</Button>}
+          <Button variant="secondary" onClick={() => input.current?.click()}>{preview ? t("Changer le logo") : t("Choisir un logo")}</Button>
+          {preview && <Button variant="danger" onClick={() => setValue(current ? "retirer" : "")}>{t("Retirer")}</Button>}
         </div>
       </div>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Fichier du logo" className="hidden" onChange={(event) => choose(event.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" aria-label={t("Fichier du logo")} className="hidden" onChange={(event) => choose(event.target.files?.[0])} />
       <input type="hidden" name="logo" value={value} readOnly />
-      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : <p className="text-sm text-ink-soft">{value ? "N'oubliez pas d'enregistrer." : "PNG, JPG ou WebP. La taille est ajustée automatiquement."}</p>}
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : <p className="text-sm text-ink-soft">{value ? t("N'oubliez pas d'enregistrer.") : t("PNG, JPG ou WebP. La taille est ajustée automatiquement.")}</p>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { msg } from "@/i18n/translate";
 import { getDb, type DbOrTx } from "@/server/db";
 import { agencyLogos } from "@/server/db/schema";
 
@@ -15,13 +16,13 @@ function imageType(bytes: Buffer) {
 }
 
 /** Valeur du champ logo : vide = inchangé, « retirer », ou une image déjà réduite par le navigateur. */
-export const logoField = z.string().max(MAX_BYTES * 1.4, "Logo trop lourd.").default("").transform((value, context) => {
+export const logoField = z.string().max(MAX_BYTES * 1.4, msg("Logo trop lourd.")).default("").transform((value, context) => {
   if (value === "") return undefined;
   if (value === "retirer") return null;
   const bytes = Buffer.from(value.replace(/^data:image\/[a-z]+;base64,/, ""), "base64");
   const type = imageType(bytes);
   if (!type || bytes.length > MAX_BYTES) {
-    context.addIssue({ code: "custom", message: "Choisissez une image PNG, JPG ou WebP." });
+    context.addIssue({ code: "custom", message: msg("Choisissez une image PNG, JPG ou WebP.") });
     return undefined;
   }
   return { type, data: bytes.toString("base64") };

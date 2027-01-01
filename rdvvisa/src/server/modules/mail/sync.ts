@@ -5,13 +5,14 @@ import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import { getDb } from "@/server/db";
 import { mailSettings } from "@/server/db/schema";
+import type { Message } from "@/i18n/translate";
 import { UserError } from "@/server/errors";
 import { decrypt, encrypt } from "@/server/secrets";
 import { ingestEmail, type IncomingEmail, type IngestOutcome } from "./ingest";
 
 const SETTINGS_ID = 1;
 const FIRST_SYNC_DAYS = 60;
-const INTERVAL_MS = 2 * 60_000;
+export const INTERVAL_MS = 2 * 60_000;
 /** Une lecture s'arrête d'elle-même à temps ; la suivante reprend au même endroit. */
 const MAX_READ_MS = 40_000;
 const LOCK_MS = 90_000;
@@ -41,7 +42,7 @@ function connect({ host, port, secure, username, password }: MailConnection) {
   return client;
 }
 
-function readableError(error: unknown) {
+function readableError(error: unknown): Message {
   const { authenticationFailed, code } = error as { authenticationFailed?: boolean; code?: string };
   if (authenticationFailed) return "Connexion refusée : vérifiez l'adresse et le mot de passe d'application.";
   if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "Serveur introuvable : vérifiez son nom et la connexion internet.";
@@ -157,15 +158,4 @@ export async function syncMailIfDue() {
   if (!settings || (settings.lastSyncAt && settings.lastSyncAt.getTime() > Date.now() - INTERVAL_MS)) return;
   // L'échec est déjà noté dans les réglages et affiché à l'administrateur.
   await syncMail().catch(() => undefined);
-}
-
-const state = globalThis as unknown as { rdvvisaTimer?: NodeJS.Timeout };
-
-/** En local : lit la boîte centrale tant que le serveur tourne. */
-export async function startMailScheduler() {
-  if (state.rdvvisaTimer) return;
-  const tick = async () => { await syncMailIfDue().catch((error: unknown) => console.error("[mail]", error)); };
-  state.rdvvisaTimer = setInterval(tick, INTERVAL_MS / 2);
-  state.rdvvisaTimer.unref();
-  await tick();
 }

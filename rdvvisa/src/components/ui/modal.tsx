@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useI18n } from "@/i18n/client";
 import { Button, type ButtonStyle } from "./button";
 
 const ModalContext = createContext<{ close: () => void } | null>(null);
@@ -20,6 +21,7 @@ export function Modal({ trigger, title, children, ...style }: ButtonStyle & { tr
 }
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -32,7 +34,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
       className="m-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-surface p-5 text-ink sm:p-6">
       <div className="mb-5 flex items-start justify-between gap-4">
         <h2 id={titleId} className="text-xl font-semibold">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Fermer" className="-m-2 rounded-lg p-2 text-ink-soft hover:bg-canvas"><X size={20} /></button>
+        <button type="button" onClick={onClose} aria-label={t("Fermer")} className="-m-2 rounded-lg p-2 text-ink-soft hover:bg-canvas"><X size={20} /></button>
       </div>
       {children}
     </dialog>

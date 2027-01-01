@@ -72,7 +72,7 @@ export function ingestEmail(incoming: IncomingEmail): Promise<IngestOutcome> {
     if (reason) return "review";
 
     const slot = { date: parsed.date!, time: parsed.time ?? "", center: parsed.center ?? "" };
-    for (const client of match.clients) await registerAppointment(tx, client, slot, { emailId: email.id });
+    for (const client of match.clients) await registerAppointment(tx, client, slot, { emailId: email.id, payFrom: incoming.receivedAt });
     return "registered";
   });
 }

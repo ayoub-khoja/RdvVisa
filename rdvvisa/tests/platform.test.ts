@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { addDays, formatDate, today } from "@/lib/dates";
+import { createFormatters } from "@/i18n/format";
+import { addDays, today } from "@/lib/dates";
 
 import { parseMoney } from "@/lib/money";
 import type { Viewer } from "@/server/auth/viewer";
@@ -27,7 +28,7 @@ let a: Awaited<ReturnType<typeof makeAgency>>;
 let b: Awaited<ReturnType<typeof makeAgency>>;
 const inDays = (days: number) => addDays(today(), days);
 const slot = (days: number) => ({ date: inDays(days), time: "09:00", center: "Tunis" });
-const body = (reference: string, days: number) => `Référence : ${reference}\nRendez-vous : ${formatDate(inDays(days))} à 09:00`;
+const body = (reference: string, days: number) => `Référence : ${reference}\nRendez-vous : ${createFormatters("fr").formatDate(inDays(days))} à 09:00`;
 const userByEmail = (email: string) => getDb().select().from(users).where(eq(users.email, email)).get();
 const emailCount = async () => (await getDb().select().from(emails).all()).length;
 const lastEmail = async (viewer: Viewer) => (await listEmails(viewer, { status: "review" })).rows[0]!.id;

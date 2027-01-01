@@ -5,49 +5,60 @@ import Link from "next/link";
 import { Logo } from "@/components/layout/logo";
 import { AGENCY_FEATURES, QUESTIONS, SCHENGEN, TRAVELLER_STEPS } from "@/components/vitrine/content";
 import { HeroScene } from "@/components/vitrine/hero-scene";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { MobileMenu } from "@/components/vitrine/mobile-menu";
+import type { Locale } from "@/i18n/config";
+import { ltr, rich } from "@/i18n/rich";
+import { getI18n } from "@/i18n/server";
 import { APP_NAME, CONTACT } from "@/lib/constants";
 import { whatsappLink } from "@/lib/whatsapp";
-import agencyPhone from "./espace-agence-mobile.webp";
-import agencyScreen from "./espace-agence.webp";
+import { AGENCY_SCREENS } from "./ecrans";
 import ramezLogo from "./ramez-it-solutions.webp";
 
-const TITLE = `${APP_NAME} : suivi des rendez-vous visa Schengen en Tunisie`;
-const DESCRIPTION = "Service privé de suivi des rendez-vous de visa pour les 29 pays Schengen, pour les voyageurs et les agences en Tunisie.";
+const OG_LOCALE: Record<Locale, string> = { fr: "fr_TN", en: "en_GB", ar: "ar_TN" };
 
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  alternates: { canonical: "/" },
-  robots: { index: true, follow: true },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: APP_NAME, locale: "fr_TN", type: "website" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getI18n();
+  const title = t("RdvVisa : suivi des rendez-vous visa Schengen en Tunisie");
+  const description = t("Service privé de suivi des rendez-vous de visa pour les 29 pays Schengen, pour les voyageurs et les agences en Tunisie.");
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: "/" },
+    robots: { index: true, follow: true },
+    openGraph: { title, description, url: "/", siteName: APP_NAME, locale: OG_LOCALE[locale], type: "website" },
+  };
+}
 
 const whatsapp = (message: string) => whatsappLink(CONTACT.whatsapp, message);
-const TRAVELLER_CHAT = whatsapp("Bonjour, je prépare un voyage dans l'espace Schengen et je voudrais faire suivre mon rendez-vous de visa.");
 
-const LINKS = [
+const SECTIONS = [
   { href: "#voyageurs", label: "Voyageurs" }, { href: "#agences", label: "Agences" },
   { href: "#pays", label: "Pays" }, { href: "#questions", label: "Questions" }, { href: "#contact", label: "Contact" },
-];
+] as const;
 const WRAP = "mx-auto w-full max-w-7xl px-5 sm:px-8";
 const ACTION = "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg px-5 py-2.5 text-base font-semibold transition-colors";
 const GOLD = `${ACTION} bg-gold text-europe-950 hover:bg-gold-strong`;
 const HEADING = "text-3xl leading-[1.1] font-semibold tracking-tight sm:text-[2.75rem]";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { t, locale } = await getI18n();
+  const links = SECTIONS.map(({ href, label }) => ({ href, label: t(label) }));
+  const travellerChat = whatsapp(t("Bonjour, je prépare un voyage dans l'espace Schengen et je voudrais faire suivre mon rendez-vous de visa."));
+  const nowrap = { n: (content: string) => <span className="whitespace-nowrap">{content}</span> };
   return (
     <div className="bg-white text-base">
-      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">Aller au contenu</a>
+      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">{t("Aller au contenu")}</a>
       <header className="sticky top-0 z-40 bg-europe-950 text-white">
-        <div className={`${WRAP} flex h-16 items-center justify-between gap-6`}>
-          <Link href="/" aria-label="RdvVisa, accueil" className="rounded focus-visible:outline-white"><Logo className="text-2xl" /></Link>
-          <nav aria-label="Navigation principale" className="hidden gap-7 lg:flex">
-            {LINKS.map((link) => <a key={link.href} href={link.href} className="rounded py-2 text-europe-100 hover:text-white focus-visible:outline-white">{link.label}</a>)}
+        <div className={`${WRAP} flex h-16 items-center justify-between gap-2 sm:gap-6`}>
+          <Link href="/" aria-label={t("RdvVisa, accueil")} className="rounded focus-visible:outline-white"><Logo className="text-2xl max-[359px]:text-lg" /></Link>
+          <nav aria-label={t("Navigation principale")} className="hidden gap-7 lg:flex">
+            {links.map((link) => <a key={link.href} href={link.href} className="rounded py-2 text-europe-100 hover:text-white focus-visible:outline-white">{link.label}</a>)}
           </nav>
-          <div className="flex items-center gap-2">
-            <Link href="/connexion" className="inline-flex h-10 items-center rounded-lg bg-white px-4 font-semibold text-europe-900 max-[359px]:px-2.5 hover:bg-europe-100 focus-visible:outline-white">Connexion</Link>
-            <MobileMenu links={LINKS} />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <LanguageSwitcher className="h-10 hover:bg-white/10 has-focus-visible:outline-white max-[429px]:px-2" />
+            <Link href="/connexion" className="inline-flex h-10 items-center rounded-lg bg-white px-4 font-semibold whitespace-nowrap max-[429px]:px-3 text-europe-900 hover:bg-europe-100 focus-visible:outline-white">{t("Connexion")}</Link>
+            <MobileMenu links={links} />
           </div>
         </div>
       </header>
@@ -56,13 +67,13 @@ export default function HomePage() {
         <section className="overflow-hidden bg-europe-900 text-white">
           <div className={`${WRAP} grid items-center gap-10 pt-12 pb-14 lg:grid-cols-[1.05fr_1fr] lg:gap-6 lg:py-8`}>
             <div>
-              <h1 className="text-[2.6rem] leading-[1.04] font-semibold tracking-tight sm:text-6xl xl:text-[4.25rem]">Votre <span className="whitespace-nowrap">rendez-vous</span> visa Schengen, suivi jusqu&apos;à la date.</h1>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-europe-100">{APP_NAME} suit les demandes de rendez-vous des voyageurs et des agences en Tunisie, pour tout l&apos;espace Schengen.</p>
+              <h1 className="text-[2.6rem] leading-[1.04] font-semibold tracking-tight sm:text-6xl xl:text-[4.25rem]">{rich(t("Votre <n>rendez-vous</n> visa Schengen, suivi jusqu'à la date."), nowrap)}</h1>
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-europe-100">{t("{name} suit les demandes de rendez-vous des voyageurs et des agences en Tunisie, pour tout l'espace Schengen.", { name: APP_NAME })}</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <a href={TRAVELLER_CHAT} target="_blank" rel="noopener" className={`${GOLD} focus-visible:outline-white`}><MessageCircle size={20} aria-hidden="true" />Écrire sur WhatsApp</a>
-                <a href="#agences" className={`${ACTION} border border-white/40 hover:bg-white/10 focus-visible:outline-white`}>Je suis une agence</a>
+                <a href={travellerChat} target="_blank" rel="noopener" className={`${GOLD} focus-visible:outline-white`}><MessageCircle size={20} aria-hidden="true" />{t("Écrire sur WhatsApp")}</a>
+                <a href="#agences" className={`${ACTION} border border-white/40 hover:bg-white/10 focus-visible:outline-white`}>{t("Je suis une agence")}</a>
               </div>
-              <p className="mt-6 text-europe-100">Service privé. Nous ne délivrons pas de visa.</p>
+              <p className="mt-6 text-europe-100">{t("Service privé. Nous ne délivrons pas de visa.")}</p>
             </div>
             <div className="mx-auto w-full max-w-xl lg:max-w-none"><HeroScene /></div>
           </div>
@@ -71,17 +82,17 @@ export default function HomePage() {
         <section id="voyageurs" className={`${WRAP} py-16 sm:py-24`}>
           <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
             <div>
-              <h2 className={HEADING}>Vous partez. Nous gardons un œil sur la date.</h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-soft">L&apos;email de rendez-vous peut arriver à tout moment. Confiez-nous le suivi pour ne pas le manquer.</p>
-              <a href={TRAVELLER_CHAT} target="_blank" rel="noopener" className={`${ACTION} mt-7 bg-europe-900 text-white hover:bg-europe-700`}><MessageCircle size={20} aria-hidden="true" />Confier mon suivi</a>
+              <h2 className={HEADING}>{t("Vous partez. Nous gardons un œil sur la date.")}</h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-soft">{t("L'email de rendez-vous peut arriver à tout moment. Confiez-nous le suivi pour ne pas le manquer.")}</p>
+              <a href={travellerChat} target="_blank" rel="noopener" className={`${ACTION} mt-7 bg-europe-900 text-white hover:bg-europe-700`}><MessageCircle size={20} aria-hidden="true" />{t("Confier mon suivi")}</a>
             </div>
             <ol className="border-t border-line">
               {TRAVELLER_STEPS.map((step, index) => (
                 <li key={step.title} className="grid grid-cols-[3.5rem_1fr] border-b border-line py-6 sm:grid-cols-[5rem_1fr] sm:py-7">
                   <span className="text-4xl leading-none font-semibold text-europe-700" aria-hidden="true">{index + 1}</span>
                   <div>
-                    <h3 className="text-xl font-semibold">{step.title}</h3>
-                    <p className="mt-1.5 text-lg leading-relaxed text-ink-soft">{step.text}</p>
+                    <h3 className="text-xl font-semibold">{t(step.title)}</h3>
+                    <p className="mt-1.5 text-lg leading-relaxed text-ink-soft">{t(step.text)}</p>
                   </div>
                 </li>
               ))}
@@ -92,19 +103,19 @@ export default function HomePage() {
         <section id="agences" data-space="agency" className="overflow-hidden bg-brand-900 py-16 text-white sm:py-24">
           <div className={WRAP}>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-              <h2 className={`${HEADING} max-w-2xl`}>Agences : tous vos clients et leurs <span className="whitespace-nowrap">rendez-vous</span> sur un seul écran.</h2>
-              <Link href="/inscription" className={`${GOLD} focus-visible:outline-white`}>Créer un compte agence</Link>
+              <h2 className={`${HEADING} max-w-2xl`}>{rich(t("Agences : tous vos clients et leurs <n>rendez-vous</n> sur un seul écran."), nowrap)}</h2>
+              <Link href="/inscription" className={`${GOLD} focus-visible:outline-white`}>{t("Créer un compte agence")}</Link>
             </div>
             <figure className="mt-10">
-              <Image src={agencyScreen} alt="Espace d'une agence : rendez-vous à confirmer, clients en attente et prochains rendez-vous." sizes="(min-width: 1280px) 1216px, 100vw" className="hidden h-auto w-full rounded-xl border border-brand-700 sm:block" />
-              <Image src={agencyPhone} alt="Espace d'une agence sur téléphone : rendez-vous à confirmer et prochains rendez-vous." sizes="350px" className="h-auto w-full rounded-xl border border-brand-700 sm:hidden" />
-              <figcaption className="mt-3 text-sm text-brand-100">Écran réel de RdvVisa, avec des clients fictifs.</figcaption>
+              <Image src={AGENCY_SCREENS[locale].desktop} alt={t("Espace d'une agence : rendez-vous à confirmer, clients en attente et prochains rendez-vous.")} sizes="(min-width: 1280px) 1216px, 100vw" className="hidden h-auto w-full rounded-xl border border-brand-700 sm:block" />
+              <Image src={AGENCY_SCREENS[locale].phone} alt={t("Espace d'une agence sur téléphone : rendez-vous à confirmer et prochains rendez-vous.")} sizes="350px" className="h-auto w-full rounded-xl border border-brand-700 sm:hidden" />
+              <figcaption className="mt-3 text-sm text-brand-100">{t("Écran réel de RdvVisa, avec des clients fictifs.")}</figcaption>
             </figure>
             <dl className="mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2">
               {AGENCY_FEATURES.map((feature) => (
                 <div key={feature.title}>
-                  <dt className="text-xl font-semibold">{feature.title}</dt>
-                  <dd className="mt-1.5 max-w-lg leading-relaxed text-brand-100">{feature.text}</dd>
+                  <dt className="text-xl font-semibold">{t(feature.title)}</dt>
+                  <dd className="mt-1.5 max-w-lg leading-relaxed text-brand-100">{t(feature.text)}</dd>
                 </div>
               ))}
             </dl>
@@ -114,25 +125,25 @@ export default function HomePage() {
         <section id="pays" className="bg-europe-100 py-16 sm:py-24">
           <div className={WRAP}>
             <div className="grid items-end gap-x-16 gap-y-4 lg:grid-cols-[1.4fr_1fr]">
-              <h2 className={`${HEADING} text-europe-950`}>Tout l&apos;espace Schengen, 29 pays.</h2>
-              <p className="max-w-lg text-lg leading-relaxed text-europe-900">Où partez-vous ? Choisissez un pays : WhatsApp s&apos;ouvre avec votre message déjà écrit.</p>
+              <h2 className={`${HEADING} text-europe-950`}>{t("Tout l'espace Schengen, 29 pays.")}</h2>
+              <p className="max-w-lg text-lg leading-relaxed text-europe-900">{t("Où partez-vous ? Choisissez un pays : WhatsApp s'ouvre avec votre message déjà écrit.")}</p>
             </div>
             {/* 29 pays et un lien : 30 cases, des rangées pleines avec 2, 3 ou 5 colonnes. L'écart d'un pixel dessine les filets. */}
             <ul className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-europe-900/15 bg-europe-900/15 sm:grid-cols-3 lg:grid-cols-5">
               {SCHENGEN.map((country, index) => (
                 <li key={country} className="grid">
-                  <a href={whatsapp(`Bonjour, je prépare un voyage et je voudrais faire suivre mon rendez-vous de visa. Pays : ${country}.`)} target="_blank" rel="noopener"
+                  <a href={whatsapp(t("Bonjour, je prépare un voyage et je voudrais faire suivre mon rendez-vous de visa. Pays : {country}.", { country: t(country) }))} target="_blank" rel="noopener"
                     className="flex items-center gap-3 bg-white px-3 py-4 font-semibold max-[359px]:gap-2 max-[359px]:px-2 max-[359px]:text-[0.8125rem] text-europe-950 transition-colors hover:bg-europe-900 hover:text-white focus-visible:-outline-offset-4 sm:gap-4 sm:px-5 sm:py-5 sm:text-lg">
                     <span aria-hidden="true" className="h-6 w-8 shrink-0 rounded-[3px] bg-[url(/vitrine/drapeaux.webp)] bg-[length:2900%_100%] shadow-[0_0_0_1px_rgb(7_26_82/0.14)] sm:h-[2.0625rem] sm:w-11"
                       style={{ backgroundPosition: `${(index / (SCHENGEN.length - 1)) * 100}% 0` }} />
-                    {country}
+                    {t(country)}
                   </a>
                 </li>
               ))}
               <li className="grid">
-                <a href={whatsapp("Bonjour, je prépare un voyage dans plusieurs pays Schengen et je voudrais faire suivre mon rendez-vous de visa.")} target="_blank" rel="noopener"
+                <a href={whatsapp(t("Bonjour, je prépare un voyage dans plusieurs pays Schengen et je voudrais faire suivre mon rendez-vous de visa."))} target="_blank" rel="noopener"
                   className="flex items-center justify-between gap-2 bg-gold px-3 py-4 font-semibold text-europe-950 transition-colors hover:bg-gold-strong focus-visible:-outline-offset-4 sm:px-5 sm:py-5 sm:text-lg">
-                  Plusieurs pays&nbsp;?<ArrowRight size={20} aria-hidden="true" className="shrink-0" />
+                  {t("Plusieurs pays ?")}<ArrowRight size={20} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
                 </a>
               </li>
             </ul>
@@ -140,14 +151,14 @@ export default function HomePage() {
         </section>
 
         <section id="questions" className={`${WRAP} grid gap-8 py-16 sm:py-24 lg:grid-cols-[1fr_1.4fr] lg:gap-16`}>
-          <h2 className={HEADING}>Questions fréquentes</h2>
+          <h2 className={HEADING}>{t("Questions fréquentes")}</h2>
           <div className="border-t border-line">
             {QUESTIONS.map((item) => (
               <details key={item.question} className="group border-b border-line">
                 <summary className="flex list-none items-center justify-between gap-4 py-5 text-lg font-semibold [&::-webkit-details-marker]:hidden">
-                  {item.question}<ArrowRight size={20} aria-hidden="true" className="shrink-0 text-europe-700 transition-transform group-open:rotate-90" />
+                  {t(item.question)}<ArrowRight size={20} aria-hidden="true" className="shrink-0 text-europe-700 transition-transform group-open:rotate-90 rtl:-scale-x-100 rtl:group-open:-rotate-90" />
                 </summary>
-                <p className="max-w-2xl pb-6 leading-relaxed text-ink-soft">{item.answer}</p>
+                <p className="max-w-2xl pb-6 leading-relaxed text-ink-soft">{t(item.answer)}</p>
               </details>
             ))}
           </div>
@@ -155,10 +166,10 @@ export default function HomePage() {
 
         <section id="contact" className="bg-gold text-europe-950">
           <div className={`${WRAP} flex flex-wrap items-center justify-between gap-x-12 gap-y-7 py-14`}>
-            <h2 className={`${HEADING} max-w-lg`}>Parlons de votre voyage ou de votre agence.</h2>
+            <h2 className={`${HEADING} max-w-lg`}>{t("Parlons de votre voyage ou de votre agence.")}</h2>
             <div className="grid gap-3">
-              <a href={whatsapp("Bonjour RdvVisa.")} target="_blank" rel="noopener" className={`${ACTION} bg-europe-950 text-white hover:bg-europe-700`}><MessageCircle size={20} aria-hidden="true" />WhatsApp {CONTACT.phone}</a>
-              <a href={`mailto:${CONTACT.email}`} className={`${ACTION} border border-europe-950/40 hover:bg-gold-strong`}><Mail size={20} aria-hidden="true" />{CONTACT.email}</a>
+              <a href={whatsapp(t("Bonjour RdvVisa."))} target="_blank" rel="noopener" className={`${ACTION} bg-europe-950 text-white hover:bg-europe-700`}><MessageCircle size={20} aria-hidden="true" />WhatsApp {ltr(CONTACT.phone)}</a>
+              <a href={`mailto:${CONTACT.email}`} className={`${ACTION} border border-europe-950/40 hover:bg-gold-strong max-[359px]:px-3 max-[359px]:text-sm`}><Mail size={20} aria-hidden="true" />{CONTACT.email}</a>
             </div>
           </div>
         </section>
@@ -168,12 +179,15 @@ export default function HomePage() {
         <div className={`${WRAP} grid gap-10 py-12 md:grid-cols-[1.4fr_auto] md:items-start`}>
           <div>
             <Logo className="text-2xl text-white" />
-            <p className="mt-4 max-w-xl leading-relaxed">Service privé et indépendant, sans lien avec l&apos;Union européenne, les consulats, TLScontact ou un autre centre de visa. L&apos;attribution des rendez-vous et la décision sur le visa ne dépendent pas de nous.</p>
-            <p className="mt-3 text-sm">Photo du passeport : <a href="https://commons.wikimedia.org/wiki/File:Passeport_tunisien,_2017.jpg" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">Habib M&apos;henni</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">CC BY-SA 4.0</a>, détourée et retouchée.</p>
+            <p className="mt-4 max-w-xl leading-relaxed">{t("Service privé et indépendant, sans lien avec l'Union européenne, les consulats, TLScontact ou un autre centre de visa. L'attribution des rendez-vous et la décision sur le visa ne dépendent pas de nous.")}</p>
+            <p className="mt-3 text-sm">{rich(t("Photo du passeport : <a>Habib M'henni</a>, <b>CC BY-SA 4.0</b>, détourée et retouchée."), {
+              a: (content) => <a href="https://commons.wikimedia.org/wiki/File:Passeport_tunisien,_2017.jpg" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">{content}</a>,
+              b: (content) => <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white"><bdi dir="ltr">{content}</bdi></a>,
+            })}</p>
           </div>
           <a href="https://www.ramezitsolutions.tn" target="_blank" rel="noopener" className="group rounded focus-visible:outline-white">
-            <span className="group-hover:text-white">Un site réalisé avec RAMEZ IT Solutions</span>
-            <Image src={ramezLogo} alt="RAMEZ IT Solutions, développement informatique et marketing digital" sizes="240px" className="mt-3 h-auto w-60" />
+            <span className="group-hover:text-white">{t("Un site réalisé avec RAMEZ IT Solutions")}</span>
+            <Image src={ramezLogo} alt={t("RAMEZ IT Solutions, développement informatique et marketing digital")} sizes="240px" className="mt-3 h-auto w-60" />
           </a>
         </div>
       </footer>

@@ -42,30 +42,3 @@ export function monthGrid(month: string) {
   const weeks = Math.ceil((daysBetween(start, last) + 1) / 7);
   return Array.from({ length: weeks * 7 }, (_, index) => addDays(start, index));
 }
-
-const format = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...options });
-
-const shortDate = format({ day: "2-digit", month: "2-digit", year: "numeric" });
-const longDate = format({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const monthYear = format({ month: "long", year: "numeric" });
-const monthShort = format({ month: "short" });
-const weekdayShort = format({ weekday: "short" });
-
-export const formatDate = (iso: string) => shortDate.format(parse(iso));
-export const formatLongDate = (iso: string) => longDate.format(parse(iso));
-export const formatMonth = (month: string) => monthYear.format(parse(`${month}-01`));
-
-export function dateParts(iso: string) {
-  const date = parse(iso);
-  return {
-    day: String(date.getUTCDate()),
-    month: monthShort.format(date).replace(".", ""),
-    weekday: weekdayShort.format(date).replace(".", ""),
-  };
-}
-
-const dateTime = new Intl.DateTimeFormat("fr-FR", {
-  timeZone: TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-});
-export const formatDateTime = (date: Date) => dateTime.format(date);

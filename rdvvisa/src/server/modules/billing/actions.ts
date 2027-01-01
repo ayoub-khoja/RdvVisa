@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { PAYMENT_METHOD, keysOf } from "@/lib/constants";
-import { formatMonth, today } from "@/lib/dates";
+import { today } from "@/lib/dates";
 import { protectedAction } from "@/server/action";
 import { dateField, idField, moneyField, requiredText } from "@/server/fields";
 import { addPayment, cancelCharge, createCharge, createMonthlyCharges, deletePayment } from "./service";
@@ -20,7 +20,9 @@ export const createMonthlyChargesAction = protectedAction("admin", z.object({}),
   const month = today().slice(0, 7);
   const { created, payers } = await createMonthlyCharges(month);
   if (!payers) return { message: "Aucune agence active n'a d'abonnement mensuel." };
-  return { message: created ? `${created} abonnement(s) de ${formatMonth(month)} créé(s).` : `Les abonnements de ${formatMonth(month)} existent déjà.` };
+  return created
+    ? { message: "{count} abonnement(s) de {month} créé(s).", params: { count: created, month: { month } } }
+    : { message: "Les abonnements de {month} existent déjà.", params: { month: { month } } };
 });
 
 export const addPaymentAction = protectedAction(

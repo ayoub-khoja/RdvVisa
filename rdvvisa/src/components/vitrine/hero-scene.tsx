@@ -1,3 +1,5 @@
+import { getI18n } from "@/i18n/server";
+
 /** Étoile à cinq branches, pointe en haut. */
 function starPath(x: number, y: number, radius: number) {
   const points = Array.from({ length: 10 }, (_, index) => {
@@ -17,7 +19,8 @@ const STARS = Array.from({ length: 11 }, (_, index) => {
 });
 
 /** Illustration : la carte Schengen, un passeport dessiné pour RdvVisa et un exemple de rendez-vous. */
-export function HeroScene({ className = "w-full" }: { className?: string }) {
+export async function HeroScene({ className = "w-full" }: { className?: string }) {
+  const { t } = await getI18n();
   return (
     <div className={`relative aspect-[9/10] ${className}`} aria-hidden="true">
       <svg viewBox="0 0 900 1000" className="absolute inset-0 size-full overflow-visible">
@@ -33,15 +36,15 @@ export function HeroScene({ className = "w-full" }: { className?: string }) {
           <image href="/vitrine/passeport.webp" width="290" height="415" />
         </g>
       </svg>
-      <div className="absolute top-[27%] left-0 w-[52%] max-w-72 sm:w-[48%] rounded-xl bg-white text-ink shadow-[0_18px_40px_-12px_rgb(4_16_58/0.7)]">
+      <div className="absolute top-[27%] start-0 w-[52%] max-w-72 sm:w-[48%] rounded-xl bg-white text-ink shadow-[0_18px_40px_-12px_rgb(4_16_58/0.7)]">
         <div className="flex items-stretch">
-          <div className="grid w-14 content-center justify-items-center rounded-l-xl bg-brand-800 px-1 py-3 sm:w-20 sm:py-4 leading-tight text-white">
-            <span className="text-2xl font-semibold sm:text-3xl">16</span><span className="text-sm">févr.</span>
+          <div className="grid w-14 content-center justify-items-center rounded-s-xl bg-brand-800 px-1 py-3 sm:w-20 sm:py-4 leading-tight text-white">
+            <span className="text-2xl font-semibold sm:text-3xl">16</span><span className="text-sm">{t("févr.")}</span>
           </div>
-          <div className="grid flex-1 content-center border-l-2 border-dashed border-line px-3 py-2.5 sm:px-4 sm:py-3">
-            <span className="text-sm text-ink-soft">Exemple</span>
-            <span className="leading-tight font-semibold sm:text-lg">Mardi 09:30</span>
-            <span className="mt-0.5 font-medium text-success">Confirmé</span>
+          <div className="grid flex-1 content-center border-s-2 border-dashed border-line px-3 py-2.5 sm:px-4 sm:py-3">
+            <span className="text-sm text-ink-soft">{t("Exemple")}</span>
+            <span className="leading-tight font-semibold sm:text-lg">{t("Mardi 09:30")}</span>
+            <span className="mt-0.5 font-medium text-success">{t("Confirmé")}</span>
           </div>
         </div>
       </div>

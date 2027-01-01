@@ -53,5 +53,6 @@ Ensuite, travaillez seulement en ligne : la version du PC garde sa propre base, 
 
 Aucun email n'est perdu : la lecture reprend où elle s'était arrêtée.
 
-Avec un plan Vercel Pro, changez `"0 6 * * *"` en `"*/5 * * * *"` dans `vercel.json` pour lire toutes les 5 minutes.
+Avec un plan Vercel Pro, changez `"0 6 * * *"` en `"*/2 * * * *"` dans `vercel.json` pour lire toutes les 2 minutes, même site fermé.
+C'est nécessaire pour être prévenu à temps d'un rendez-vous à payer en 2 heures quand personne n'a le site ouvert.
 Sur le plan gratuit, cette modification ferait échouer la publication.

@@ -22,7 +22,7 @@ export const createClientAction = protectedAction(
   z.object({ ...clientFields, agencyId: optionalId }),
   async (viewer, { agencyId, ...input }) => {
     await createClient(viewer, agencyId, input);
-    return { message: `${input.fullName} est ajouté.` };
+    return { message: "{name} est ajouté.", params: { name: input.fullName } };
   },
 );
 
@@ -48,7 +48,7 @@ export const closeClientAction = protectedAction(
 function toIso(date: string, line: number) {
   const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date);
   const iso = french ? `${french[3]}-${french[2]!.padStart(2, "0")}-${french[1]!.padStart(2, "0")}` : date;
-  if (iso && !isValidIsoDate(iso)) throw new UserError(`Ligne ${line} : la date « ${date} » n'est pas valide.`);
+  if (iso && !isValidIsoDate(iso)) throw new UserError("Ligne {line} : la date « {date} » n'est pas valide.", { line, date });
   return iso;
 }
 
@@ -62,6 +62,8 @@ export const importClientsAction = protectedAction(
         [name, reference, phone, mailbox, toIso(date, index + 1)]);
     if (rows.length > 2000) throw new UserError("2000 clients au maximum par import.");
     const { created, skipped } = await importClients(viewer, agencyId, rows);
-    return { message: `${created} client(s) ajouté(s)${skipped ? `, ${skipped} déjà présent(s)` : ""}.` };
+    return skipped
+      ? { message: "{created} client(s) ajouté(s), {skipped} déjà présent(s).", params: { created, skipped } }
+      : { message: "{created} client(s) ajouté(s).", params: { created } };
   },
 );

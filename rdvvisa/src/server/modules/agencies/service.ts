@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { hashPassword, temporaryPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db";
-import { agencies, agencyLogos, appointments, clients, mailboxes, sessions, users } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clients, mailboxes, pushDevices, sessions, users } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 import { saveLogo, type LogoChange } from "./logo";
 
@@ -76,6 +76,7 @@ export async function resetUserPassword(userId: number) {
   await getDb().transaction(async (tx) => {
     await tx.update(users).set({ passwordHash, mustChangePassword: true }).where(eq(users.id, userId)).run();
     await tx.delete(sessions).where(eq(sessions.userId, userId)).run();
+    await tx.delete(pushDevices).where(eq(pushDevices.userId, userId)).run();
   });
   return { email: user.email, password };
 }

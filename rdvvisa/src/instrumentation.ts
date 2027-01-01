@@ -5,6 +5,6 @@ export async function register() {
   if (isOnline()) return;
   const { prepareDatabase } = await import("@/server/db");
   await prepareDatabase();
-  const { startMailScheduler } = await import("@/server/modules/mail/sync");
-  startMailScheduler();
+  const { startScheduler } = await import("@/server/background");
+  startScheduler();
 }
