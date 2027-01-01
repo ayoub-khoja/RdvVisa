@@ -67,7 +67,7 @@ export function AlarmSettings() {
     startAlarm();
   };
   const stop = () => { stopAlarm(); setOn(false); };
-  const playSoft = async () => { stop(); await unlockSound(); playDrops(); };
+  const playSoft = async () => { stop(); await playDrops(); };
   const choose = (id: ToneId) => { setTone(id); void play(); };
   return (
     <div className="grid gap-3">

@@ -27,9 +27,10 @@ export function AccountEmailNotice({ emails, ringing }: { emails: AccountEmail[]
   const closed = useSyncExternalStore(watch, () => read(CLOSED_KEY), () => Infinity);
   const latest = emails[0]?.id ?? 0;
   useEffect(() => {
-    if (ringing || latest <= read(HEARD_KEY)) return;
+    if (latest <= read(HEARD_KEY)) return;
     localStorage.setItem(HEARD_KEY, String(latest));
-    playDrops();
+    // Pendant une alarme, la carte suffit : jamais deux sons à la fois, ni l'un juste après l'autre.
+    if (!ringing) void playDrops().catch(() => undefined);
   }, [latest, ringing]);
 
   const email = emails[0];

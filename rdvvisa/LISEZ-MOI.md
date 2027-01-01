@@ -61,6 +61,7 @@ Seule l'agence du client est prévenue. L'administrateur reçoit seulement les n
 
 **Lien d'activation ou code** : rien n'est à payer. Une carte s'affiche avec le lien ou le code, et trois gouttes d'eau sonnent une seule fois.
 Site fermé, l'appareil joue son propre son de notification. Au moindre doute, RdvVisa garde l'alarme.
+Deux sons ne se superposent jamais : pendant une alarme, la carte s'affiche sans les gouttes.
 
 **Clients sans agence** : personne ne reçoit leurs alertes. La page **Clients** propose de les confier à une agence, avec leurs rendez-vous et leurs boîtes.
 L'alerte part quand RdvVisa lit l'email : voir « Lecture des emails » dans **MISE-EN-LIGNE.md**.

@@ -1,9 +1,12 @@
 import { createHmac, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFormatters } from "@/i18n/format";
 import { addDays, today } from "@/lib/dates";
 import { POST } from "@/app/api/emails/reception/route";
 import type { Viewer } from "@/server/auth/viewer";
+import { getDb } from "@/server/db";
+import { emails } from "@/server/db/schema";
 import { getCounters } from "@/server/modules/dashboard/service";
 import { setSlotPaid, slotsToPay } from "@/server/modules/appointments/service";
 import { getClient, listClients } from "@/server/modules/clients/service";
@@ -163,6 +166,15 @@ describe("réception par Resend", () => {
   it("sonne quand un email de rendez-vous n'est pas compris", async () => {
     expect(await takeEmail(deliver(address, "Votre rendez-vous TLScontact", "Connectez-vous pour voir la date."))).toBe("review");
     expect((await pendingAlarms(a.viewer, createI18n("fr", null))).some((alarm) => alarm.title.includes("à vérifier"))).toBe(true);
+  });
+
+  it("fait taire un ancien email d'activation resté à vérifier", async () => {
+    const before = await pendingAlarms(a.viewer, createI18n("fr", null));
+    await takeEmail(deliver(address, "Activation de votre compte TLScontact", "Cliquez sur le lien."));
+    const [mail] = await clientEmails(a.viewer, client, 1);
+    await getDb().update(emails).set({ status: "review", reason: "no_date" }).where(eq(emails.id, mail!.id)).run();
+    expect(await pendingAlarms(a.viewer, createI18n("fr", null))).toEqual(before);
+    expect((await getEmail(a.viewer, mail!.id))!.email).toMatchObject({ status: "info", reason: null });
   });
 
   it("ne croit ni un faux TLScontact ni un email qui cite un autre dossier", async () => {

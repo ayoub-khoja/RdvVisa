@@ -8,6 +8,7 @@ import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
 import { agencies, agencyRequests, appointments, clientAddresses, clients, emails, mailboxAccess, mailboxes, pushDevices, seenAlarms, sentAlerts, slotPayments, ticketMessages, tickets, users } from "@/server/db/schema";
 import { URGENT_MS, awaitsPayment } from "@/server/modules/appointments/service";
+import { settleAccountEmails } from "@/server/modules/mail/service";
 import { isSilent } from "@/server/modules/mail/silent";
 import { getPaymentDelay } from "@/server/modules/preferences/service";
 import { sendToDevices, type Notice } from "./service";
@@ -54,6 +55,7 @@ async function paymentAlerts(delay: number): Promise<Alert[]> {
 }
 
 async function emailAlerts(delay: number): Promise<Alert[]> {
+  await settleAccountEmails();
   const rows = await getDb().select({ id: emails.id, receivedAt: emails.receivedAt, reason: emails.reason, agencyId: mailboxes.agencyId }).from(emails)
     .innerJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
     .where(and(eq(emails.status, "review"), gt(emails.receivedAt, recent()))).all();

@@ -1,9 +1,16 @@
 import { renderDrops, renderTone, TONES, type ToneId } from "./alarm-tones";
 
 const TONE_KEY = "rdvvisa-sonnerie";
+/** Tenu par chaque onglet dont l'alarme sonne : les autres onglets se taisent. */
+const RINGING_LOCK = "rdvvisa-alarme-sonne";
+const SILENCE = "rdvvisa-silence";
+/** Passé ce délai, un son doux resté bloqué par le navigateur n'a plus d'intérêt. */
+const STALE_MS = 5000;
 
 let context: AudioContext | null = null;
 let playing: AudioBufferSourceNode | null = null;
+let drops: AudioBufferSourceNode | null = null;
+let release: (() => void) | null = null;
 const watchers = new Set<() => void>();
 const notify = () => { for (const changed of watchers) changed(); };
 
@@ -12,6 +19,7 @@ function getAudio() {
   if (!context) {
     context = new AudioContext();
     context.addEventListener("statechange", notify);
+    new BroadcastChannel(SILENCE).addEventListener("message", stopDrops);
   }
   return context;
 }
@@ -39,7 +47,7 @@ export async function unlockSound() {
   if (audio.state !== "running") await audio.resume();
 }
 
-/** Lance la sonnerie. Si le son est encore bloqué, elle démarre d'elle-même au premier geste. */
+/** Lance la sonnerie, qui passe avant tout autre son. Si le son est encore bloqué, elle démarre d'elle-même au premier geste. */
 export function startAlarm() {
   const audio = getAudio();
   if (!playing) {
@@ -48,6 +56,11 @@ export function startAlarm() {
     playing.loop = true;
     playing.connect(audio.destination);
     playing.start();
+    stopDrops();
+    const channel = new BroadcastChannel(SILENCE);
+    channel.postMessage("");
+    channel.close();
+    void navigator.locks?.request(RINGING_LOCK, { mode: "shared" }, () => playing && new Promise<void>((done) => { release = done; }));
   }
   notify();
   void audio.resume().catch(() => undefined);
@@ -57,17 +70,28 @@ export function stopAlarm() {
   playing?.stop();
   playing?.disconnect();
   playing = null;
+  release?.();
+  release = null;
+}
+
+function stopDrops() {
+  drops?.stop();
+  drops?.disconnect();
+  drops = null;
 }
 
 /** Son doux d'un lien ou d'un code reçu : une seule fois, jamais par-dessus l'alarme. */
-export function playDrops() {
-  if (playing) return;
+export async function playDrops() {
   const audio = getAudio();
-  const source = audio.createBufferSource();
-  source.buffer = toBuffer(audio, renderDrops(audio.sampleRate));
-  source.connect(audio.destination);
-  source.start();
-  void audio.resume().catch(() => undefined);
+  const asked = Date.now();
+  await audio.resume();
+  const ringing = (await navigator.locks?.query())?.held?.some(({ name }) => name === RINGING_LOCK);
+  if (playing || ringing || Date.now() - asked > STALE_MS) return;
+  stopDrops();
+  drops = audio.createBufferSource();
+  drops.buffer = toBuffer(audio, renderDrops(audio.sampleRate));
+  drops.connect(audio.destination);
+  drops.start();
 }
 
 export const isSoundBlocked = () => playing !== null && context?.state !== "running";

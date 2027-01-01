@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { PAGE_SIZE, type EmailStatus } from "@/lib/constants";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
@@ -49,6 +49,15 @@ export function urgentEmails(viewer: Viewer, limit: number) {
     .leftJoin(agencies, eq(agencies.id, mailboxes.agencyId))
     .where(and(eq(emails.status, "review"), gt(emails.receivedAt, new Date(Date.now() - URGENT_MS)), scopeTo(viewer, mailboxes.agencyId)))
     .orderBy(asc(emails.receivedAt)).limit(limit).all();
+}
+
+/** Un email gardé « À vérifier » que RdvVisa reconnaît maintenant comme un email de compte ne doit plus sonner. */
+export async function settleAccountEmails() {
+  const db = getDb();
+  const rows = await db.select({ id: emails.id, subject: emails.subject, body: emails.body }).from(emails)
+    .where(and(eq(emails.status, "review"), eq(emails.reason, "no_date"), isNotNull(emails.mailboxId))).all();
+  const ids = rows.filter((row) => isAccountEmail(row.subject, row.body)).map((row) => row.id);
+  if (ids.length) await db.update(emails).set({ status: "info", reason: null }).where(and(inArray(emails.id, ids), eq(emails.status, "review"))).run();
 }
 
 /** Liens d'activation et codes qui viennent d'arriver, pour les pages ouvertes de l'agence. */
