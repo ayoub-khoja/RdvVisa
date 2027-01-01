@@ -38,6 +38,15 @@ export const agencyRequests = sqliteTable("agency_requests", {
 const agencyId = () =>
   integer("agency_id").notNull().references(() => agencies.id, { onDelete: "cascade" });
 
+/** Logo d'agence, en base : en ligne, le serveur n'a pas de disque. À part, pour ne jamais le charger avec une liste. */
+export const agencyLogos = sqliteTable("agency_logos", {
+  agencyId: integer("agency_id").primaryKey().references(() => agencies.id, { onDelete: "cascade" }),
+  type: text("type", { enum: ["image/png", "image/jpeg", "image/webp"] }).notNull(),
+  /** Image en base64. */
+  data: text("data").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+});
+
 export const users = sqliteTable("users", {
   id: id(),
   role: text("role", { enum: ["admin", "agency"] }).notNull(),

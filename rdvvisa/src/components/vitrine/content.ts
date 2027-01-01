@@ -1,4 +1,5 @@
 /** Les 29 pays de l'espace Schengen (Commission européenne, janvier 2027). Chypre doit encore être admis. */
+/** Même ordre que les drapeaux dans `public/vitrine/drapeaux.webp` (flag-icons, licence MIT : voir drapeaux-licence.txt). */
 export const SCHENGEN = [
   "Allemagne", "Autriche", "Belgique", "Bulgarie", "Croatie", "Danemark", "Espagne", "Estonie", "Finlande", "France", "Grèce", "Hongrie",
   "Islande", "Italie", "Lettonie", "Liechtenstein", "Lituanie", "Luxembourg", "Malte", "Norvège", "Pays-Bas", "Pologne", "Portugal",

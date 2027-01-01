@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { protectedAction } from "@/server/action";
 import { emailField, idField, moneyField, optionalText, requiredText } from "@/server/fields";
+import { UserError } from "@/server/errors";
+import { logoField } from "./logo";
 import { approveRequest, refuseRequest } from "./requests";
 import { createAgency, createAgencyUser, resetUserPassword, setAgencyActive, setUserActive, updateAgency } from "./service";
 
@@ -36,12 +38,19 @@ export const refuseRequestAction = protectedAction("admin", z.object({ id: idFie
 
 export const updateAgencyAction = protectedAction(
   "admin",
-  z.object({ ...agencyFields, id: idField }),
-  async (_viewer, { id, ...agency }) => {
-    await updateAgency(id, agency);
+  z.object({ ...agencyFields, id: idField, logo: logoField }),
+  async (_viewer, { id, logo, ...agency }) => {
+    await updateAgency(id, agency, logo);
     return { message: "Agence enregistrée." };
   },
 );
+
+/** L'agence change elle-même son nom et son logo. Son numéro vient de la session, jamais du formulaire. */
+export const updateOwnAgencyAction = protectedAction("user", z.object({ name: agencyFields.name, logo: logoField }), async (viewer, { name, logo }) => {
+  if (viewer.role !== "agency") throw new UserError("Action réservée aux agences.");
+  await updateAgency(viewer.agencyId, { name }, logo);
+  return { message: "Agence enregistrée." };
+});
 
 export const setAgencyActiveAction = protectedAction("admin", toggle, async (_viewer, { id, active }) => {
   await setAgencyActive(id, active === "true");

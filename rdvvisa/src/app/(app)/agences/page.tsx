@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AgencyForm } from "@/components/forms/agency-form";
 import { Badge } from "@/components/ui/badge";
+import { AgencyLogo } from "@/components/agency-logo";
 import { AgencyRequests } from "@/components/agency-requests";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader, Panel, Table } from "@/components/ui/page";
@@ -23,9 +24,9 @@ export default async function AgenciesPage() {
       <AgencyRequests requests={requests} />
       <Panel flush>
         <Table head={["Agence", "Clients", "Boîtes email", "À confirmer", "Abonnement", "État"]}>
-          {agencies.map(({ agency, clients, mailboxes, toConfirm }) => (
+          {agencies.map(({ agency, logo, clients, mailboxes, toConfirm }) => (
             <tr key={agency.id}>
-              <td className="min-w-48"><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></td>
+              <td className="min-w-48"><div className="flex items-center gap-3"><AgencyLogo agencyId={agency.id} version={logo} /><div><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></div></div></td>
               <td>{clients}</td><td>{mailboxes}</td><td>{toConfirm}</td>
               <td className="whitespace-nowrap">{agency.monthlyFee ? `${formatMoney(agency.monthlyFee)} / mois` : "-"}</td>
               <td>{agency.isInternal ? <Badge label="Interne" tone="neutral" /> : <Badge label={agency.active ? "Active" : "Suspendue"} tone={agency.active ? "success" : "danger"} />}</td>

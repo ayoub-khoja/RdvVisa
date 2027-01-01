@@ -32,7 +32,7 @@ export async function loadDemo() {
   for (const [index, { email, ...agency }] of AGENCIES.entries()) {
     const agencyId = (await db.insert(agencies).values({ ...agency, isDemo: true }).returning({ id: agencies.id }).get()).id;
     const userId = (await db.insert(users).values({ name: agency.contactName, email, role: "agency", agencyId, passwordHash }).returning({ id: users.id }).get()).id;
-    const viewer: Viewer = { role: "agency", agencyId, agencyName: agency.name, userId, name: agency.contactName, email, mustChangePassword: false };
+    const viewer: Viewer = { role: "agency", agencyId, agencyName: agency.name, agencyLogo: null, userId, name: agency.contactName, email, mustChangePassword: false };
     await addMailboxes(agencyId, [1, 2, 3].map((n) => `dossier${index * 3 + n}@exemple.test`));
     const boxes = await mailboxOptions(viewer);
 
@@ -81,7 +81,7 @@ export const DEMO_REMOVAL = [
   `DELETE FROM appointments WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM emails WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
   `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE agency_id IN ${DEMO})`,
-  ...["tickets", "charges", "clients", "mailboxes", "users"].map((table) => `DELETE FROM ${table} WHERE agency_id IN ${DEMO}`),
+  ...["tickets", "charges", "clients", "mailboxes", "users", "agency_logos"].map((table) => `DELETE FROM ${table} WHERE agency_id IN ${DEMO}`),
   "DELETE FROM agencies WHERE is_demo = 1",
 ];
 

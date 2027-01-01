@@ -1,5 +1,6 @@
 import { CalendarDays } from "lucide-react";
 import Link from "next/link";
+import { AgencyLogo } from "@/components/agency-logo";
 import { AppointmentList } from "@/components/appointment-list";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -47,9 +48,9 @@ export async function AdminDashboard({ viewer }: { viewer: Viewer }) {
         {external.length > 0 && (
           <Panel title="Vos agences" flush action={<Link href="/agences" className={buttonClass({ variant: "secondary", size: "sm" })}>Toutes les agences</Link>}>
             <Table head={["Agence", "Clients", "À confirmer", "Reste à payer", "État"]}>
-              {external.slice(0, 6).map(({ agency, clients: total, toConfirm }) => (
+              {external.slice(0, 6).map(({ agency, logo, clients: total, toConfirm }) => (
                 <tr key={agency.id}>
-                  <td className="min-w-44"><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></td>
+                  <td className="min-w-44"><div className="flex items-center gap-3"><AgencyLogo agencyId={agency.id} version={logo} /><div><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></div></div></td>
                   <td>{total}</td><td>{toConfirm}</td>
                   <td className="whitespace-nowrap">{formatMoney(due.get(agency.id) ?? 0)}</td>
                   <td><Badge label={agency.active ? "Active" : "Suspendue"} tone={agency.active ? "success" : "danger"} /></td>

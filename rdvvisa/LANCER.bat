@@ -32,11 +32,11 @@ if not exist node_modules\.rdvvisa-1.1.0 (
   if errorlevel 1 goto erreur
   echo ok> node_modules\.rdvvisa-1.1.0
 )
-if not exist .next\rdvvisa-1.4.0 (
+if not exist .next\rdvvisa-1.6.0 (
   echo Preparation de RdvVisa...
   call npm run build
   if errorlevel 1 goto erreur
-  echo ok> .next\rdvvisa-1.4.0
+  echo ok> .next\rdvvisa-1.6.0
 )
 echo.
 echo RdvVisa demarre sur http://localhost:3100

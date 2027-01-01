@@ -2,8 +2,9 @@ import "server-only";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { hashPassword, temporaryPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db";
-import { agencies, appointments, clients, mailboxes, sessions, users } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clients, mailboxes, sessions, users } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
+import { saveLogo, type LogoChange } from "./logo";
 
 export type AgencyInput = { name: string; contactName: string; phone: string; city: string; monthlyFee: number };
 
@@ -31,8 +32,12 @@ export async function createAgency(input: AgencyInput, account: { name: string; 
   return { id, password };
 }
 
-export async function updateAgency(id: number, input: AgencyInput) {
-  await getDb().update(agencies).set(input).where(eq(agencies.id, id)).run();
+/** L'administrateur change toute la fiche ; une agence, seulement son nom et son logo. */
+export async function updateAgency(id: number, input: AgencyInput | Pick<AgencyInput, "name">, logo?: LogoChange) {
+  await getDb().transaction(async (tx) => {
+    await tx.update(agencies).set(input).where(eq(agencies.id, id)).run();
+    await saveLogo(tx, id, logo);
+  });
 }
 
 /** Une agence suspendue garde ses données, mais ses comptes sont déconnectés aussitôt. */
@@ -94,14 +99,17 @@ export function listAgencies() {
     .where(eq(appointments.status, "to_confirm")).groupBy(appointments.agencyId).as("pending_counts");
   return db.select({
     agency: agencies,
+    logo: agencyLogos.updatedAt,
     clients: sql<number>`coalesce(${clientCounts.value}, 0)`,
     mailboxes: sql<number>`coalesce(${mailboxCounts.value}, 0)`,
     toConfirm: sql<number>`coalesce(${pending.value}, 0)`,
   }).from(agencies)
+    .leftJoin(agencyLogos, eq(agencyLogos.agencyId, agencies.id))
     .leftJoin(clientCounts, eq(clientCounts.agencyId, agencies.id))
     .leftJoin(mailboxCounts, eq(mailboxCounts.agencyId, agencies.id))
     .leftJoin(pending, eq(pending.agencyId, agencies.id))
-    .orderBy(desc(agencies.isInternal), agencies.name).all();
+    .orderBy(desc(agencies.isInternal), agencies.name).all()
+    .then((rows) => rows.map((row) => ({ ...row, logo: row.logo?.getTime() ?? null })));
 }
 
 export function agencyOptions() {
@@ -117,5 +125,6 @@ export async function getAgency(id: number) {
     id: users.id, name: users.name, email: users.email, active: users.active, lastLoginAt: users.lastLoginAt,
     mustChangePassword: users.mustChangePassword,
   }).from(users).where(eq(users.agencyId, id)).orderBy(users.id).all();
-  return { agency, members };
+  const logo = await db.select({ updatedAt: agencyLogos.updatedAt }).from(agencyLogos).where(eq(agencyLogos.agencyId, id)).get();
+  return { agency, members, logo: logo?.updatedAt.getTime() ?? null };
 }

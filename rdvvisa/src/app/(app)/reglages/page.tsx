@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LogoField } from "@/components/forms/logo-field";
 import { NotificationToggle } from "@/components/notification-toggle";
 import { PasswordForm } from "@/components/password-form";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -6,8 +7,10 @@ import { buttonClass } from "@/components/ui/button";
 import { PasswordField, TextField } from "@/components/ui/fields";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { formatDateTime } from "@/lib/dates";
+import { logoUrl } from "@/lib/logo";
 import { requireUser } from "@/server/auth/session";
 import { isOnline } from "@/server/env";
+import { updateOwnAgencyAction } from "@/server/modules/agencies/actions";
 import { removeDemoAction } from "@/server/modules/demo/actions";
 import { demoStatus } from "@/server/modules/demo/service";
 import { connectMailAction, disconnectMailAction, syncMailAction } from "@/server/modules/mail/actions";
@@ -24,7 +27,15 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Réglages" description={viewer.email} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        {isAdmin && <CentralMailbox />}
+        {viewer.role === "admin" ? <CentralMailbox /> : (
+          <Panel title="Votre agence">
+            <ActionForm action={updateOwnAgencyAction} className="grid gap-5">
+              <TextField label="Nom de l'agence" name="name" defaultValue={viewer.agencyName} maxLength={200} />
+              <LogoField current={logoUrl(viewer.agencyId, viewer.agencyLogo)} />
+              <div><SubmitButton>Enregistrer</SubmitButton></div>
+            </ActionForm>
+          </Panel>
+        )}
         <div className="grid gap-6">
           <Panel title="Alertes"><NotificationToggle /></Panel>
           <Panel title="Mot de passe"><PasswordForm /></Panel>

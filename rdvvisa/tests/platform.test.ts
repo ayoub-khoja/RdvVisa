@@ -7,8 +7,9 @@ import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
 import { emails, users } from "@/server/db/schema";
 import { createFirstAdmin } from "@/server/modules/account/service";
+import { logoField, readLogo } from "@/server/modules/agencies/logo";
 import { approveRequest, findRequest, listRequests, refuseRequest, requestAgency } from "@/server/modules/agencies/requests";
-import { createAgency, getAgency, listAgencies } from "@/server/modules/agencies/service";
+import { createAgency, getAgency, listAgencies, updateAgency } from "@/server/modules/agencies/service";
 import { listAppointments, setAppointmentStatus } from "@/server/modules/appointments/service";
 import { addPayment, billingTotals, createCharge, createMonthlyCharges, getCharge, listCharges } from "@/server/modules/billing/service";
 import { getClient, importClients, listClients, updateClient } from "@/server/modules/clients/service";
@@ -219,5 +220,24 @@ describe("inscription d'une agence", () => {
     expect(await findRequest("double@exemple.test")).toBeDefined();
     await refuseRequest(row.id);
     expect(await findRequest("double@exemple.test")).toBeUndefined();
+  });
+});
+
+describe("nom et logo de l'agence", () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("image")]).toString("base64");
+
+  it("enregistre, garde puis retire le logo sans toucher à l'abonnement", async () => {
+    await updateAgency(a.id, { name: "Alpha Voyages" }, logoField.parse(`data:image/png;base64,${png}`));
+    expect(await readLogo(a.id)).toEqual({ type: "image/png", data: png });
+    await updateAgency(a.id, { name: "Alpha Travel" }, logoField.parse(""));
+    expect((await getAgency(a.id))!).toMatchObject({ agency: { name: "Alpha Travel", monthlyFee: 50_000 }, logo: expect.any(Number) });
+    expect(await readLogo(b.id)).toBeUndefined();
+    await updateAgency(a.id, { name: "Alpha Travel" }, logoField.parse("retirer"));
+    expect(await readLogo(a.id)).toBeUndefined();
+  });
+
+  it("refuse ce qui n'est pas une vraie image", () => {
+    const svg = Buffer.from("<svg onload='alert(1)'/>").toString("base64");
+    expect(logoField.safeParse(`data:image/png;base64,${svg}`).success).toBe(false);
   });
 });

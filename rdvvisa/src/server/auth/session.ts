@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/server/db";
 import { missingSettings } from "@/server/env";
-import { agencies, sessions, users } from "@/server/db/schema";
+import { agencies, agencyLogos, sessions, users } from "@/server/db/schema";
 import type { Viewer } from "./viewer";
 
 const COOKIE = "rdvvisa_session";
@@ -47,10 +47,11 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token || missingSettings().length) return null;
   const row = await getDb()
-    .select({ user: users, agencyActive: agencies.active, agencyName: agencies.name })
+    .select({ user: users, agencyActive: agencies.active, agencyName: agencies.name, agencyLogo: agencyLogos.updatedAt })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .leftJoin(agencies, eq(agencies.id, users.agencyId))
+    .leftJoin(agencyLogos, eq(agencyLogos.agencyId, users.agencyId))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date()), eq(users.active, true)))
     .get();
   if (!row) return null;
@@ -58,7 +59,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const { id, name, email, mustChangePassword, role, agencyId } = row.user;
   const base = { userId: id, name, email, mustChangePassword };
   if (role === "admin") return { ...base, role, agencyId: null };
-  return agencyId && row.agencyActive ? { ...base, role, agencyId, agencyName: row.agencyName ?? "" } : null;
+  return agencyId && row.agencyActive ? { ...base, role, agencyId, agencyName: row.agencyName ?? "", agencyLogo: row.agencyLogo?.getTime() ?? null } : null;
 });
 
 export async function requireUser() {

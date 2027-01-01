@@ -4,7 +4,7 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 /** La personne connectée. Une agence n'existe jamais sans `agencyId`. */
 export type Viewer = { userId: number; name: string; email: string; mustChangePassword: boolean } & (
   | { role: "admin"; agencyId: null }
-  | { role: "agency"; agencyId: number; agencyName: string }
+  | { role: "agency"; agencyId: number; agencyName: string; agencyLogo: number | null }
 );
 
 /**

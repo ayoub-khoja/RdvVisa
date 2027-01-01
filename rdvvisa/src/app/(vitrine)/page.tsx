@@ -46,7 +46,7 @@ export default function HomePage() {
             {LINKS.map((link) => <a key={link.href} href={link.href} className="rounded py-2 text-europe-100 hover:text-white focus-visible:outline-white">{link.label}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            <Link href="/connexion" className="inline-flex h-10 items-center rounded-lg bg-white px-4 font-semibold text-europe-900 hover:bg-europe-100 focus-visible:outline-white">Connexion</Link>
+            <Link href="/connexion" className="inline-flex h-10 items-center rounded-lg bg-white px-4 font-semibold text-europe-900 max-[359px]:px-2.5 hover:bg-europe-100 focus-visible:outline-white">Connexion</Link>
             <MobileMenu links={LINKS} />
           </div>
         </div>
@@ -113,9 +113,28 @@ export default function HomePage() {
 
         <section id="pays" className="bg-europe-100 py-16 sm:py-24">
           <div className={WRAP}>
-            <h2 className={`${HEADING} text-europe-950`}>Tout l&apos;espace Schengen, 29 pays.</h2>
-            <ul className="mt-8 flex flex-wrap gap-x-7 gap-y-2 text-xl font-medium text-europe-900 sm:text-[1.75rem] sm:leading-snug">
-              {SCHENGEN.map((country) => <li key={country}>{country}</li>)}
+            <div className="grid items-end gap-x-16 gap-y-4 lg:grid-cols-[1.4fr_1fr]">
+              <h2 className={`${HEADING} text-europe-950`}>Tout l&apos;espace Schengen, 29 pays.</h2>
+              <p className="max-w-lg text-lg leading-relaxed text-europe-900">Où partez-vous ? Choisissez un pays : WhatsApp s&apos;ouvre avec votre message déjà écrit.</p>
+            </div>
+            {/* 29 pays et un lien : 30 cases, des rangées pleines avec 2, 3 ou 5 colonnes. L'écart d'un pixel dessine les filets. */}
+            <ul className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-europe-900/15 bg-europe-900/15 sm:grid-cols-3 lg:grid-cols-5">
+              {SCHENGEN.map((country, index) => (
+                <li key={country} className="grid">
+                  <a href={whatsapp(`Bonjour, je prépare un voyage et je voudrais faire suivre mon rendez-vous de visa. Pays : ${country}.`)} target="_blank" rel="noopener"
+                    className="flex items-center gap-3 bg-white px-3 py-4 font-semibold max-[359px]:gap-2 max-[359px]:px-2 max-[359px]:text-[0.8125rem] text-europe-950 transition-colors hover:bg-europe-900 hover:text-white focus-visible:-outline-offset-4 sm:gap-4 sm:px-5 sm:py-5 sm:text-lg">
+                    <span aria-hidden="true" className="h-6 w-8 shrink-0 rounded-[3px] bg-[url(/vitrine/drapeaux.webp)] bg-[length:2900%_100%] shadow-[0_0_0_1px_rgb(7_26_82/0.14)] sm:h-[2.0625rem] sm:w-11"
+                      style={{ backgroundPosition: `${(index / (SCHENGEN.length - 1)) * 100}% 0` }} />
+                    {country}
+                  </a>
+                </li>
+              ))}
+              <li className="grid">
+                <a href={whatsapp("Bonjour, je prépare un voyage dans plusieurs pays Schengen et je voudrais faire suivre mon rendez-vous de visa.")} target="_blank" rel="noopener"
+                  className="flex items-center justify-between gap-2 bg-gold px-3 py-4 font-semibold text-europe-950 transition-colors hover:bg-gold-strong focus-visible:-outline-offset-4 sm:px-5 sm:py-5 sm:text-lg">
+                  Plusieurs pays&nbsp;?<ArrowRight size={20} aria-hidden="true" className="shrink-0" />
+                </a>
+              </li>
             </ul>
           </div>
         </section>

@@ -17,7 +17,7 @@ export async function makeAgency(name: string) {
   const address = `boite-${name}@exemple.test`;
   await addMailboxes(id, [address]);
   // L'administrateur de test est le compte 1, les agences suivent dans l'ordre de création.
-  const viewer: Viewer = { ...person, role: "agency", agencyId: id, agencyName: name, userId: 1 };
+  const viewer: Viewer = { ...person, role: "agency", agencyId: id, agencyName: name, agencyLogo: null, userId: 1 };
   return { id, viewer, address, mailboxId: (await mailboxOptions(viewer))[0]!.id };
 }
 

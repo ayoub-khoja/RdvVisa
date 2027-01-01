@@ -1,15 +1,18 @@
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { TextField } from "@/components/ui/fields";
+import { LogoField } from "./logo-field";
+import { logoUrl } from "@/lib/logo";
 import { toDinars } from "@/lib/money";
 import { createAgencyAction, updateAgencyAction } from "@/server/modules/agencies/actions";
 
 type AgencyValues = { id: number; name: string; contactName: string; phone: string; city: string; monthlyFee: number };
 
-export function AgencyForm({ agency }: { agency?: AgencyValues }) {
+export function AgencyForm({ agency, logo = null }: { agency?: AgencyValues; logo?: number | null }) {
   return (
     <ActionForm action={agency ? updateAgencyAction : createAgencyAction}>
       {agency && <input type="hidden" name="id" value={agency.id} />}
       <TextField label="Nom de l'agence" name="name" defaultValue={agency?.name} />
+      {agency && <LogoField current={logoUrl(agency.id, logo)} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Responsable" name="contactName" defaultValue={agency?.contactName} />
         <TextField label="Téléphone" name="phone" type="tel" defaultValue={agency?.phone} />

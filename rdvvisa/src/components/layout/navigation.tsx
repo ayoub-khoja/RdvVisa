@@ -1,67 +1,135 @@
 "use client";
 
 import {
-  Building2, CalendarDays, CreditCard, Inbox, LayoutDashboard, Mailbox, MessageSquare, Settings, Users, type LucideIcon,
+  Building2, CalendarDays, CreditCard, Ellipsis, Inbox, LayoutDashboard, Mailbox, MessageSquare, Settings, Users, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef, type ReactNode } from "react";
+import type { Viewer } from "@/server/auth/viewer";
 import type { Counters } from "@/server/modules/dashboard/service";
 
-type Item = { href: string; label: string; icon: LucideIcon; counter?: "toConfirm" | "emails" | "tickets" | "requests" };
+type Item = { href: string; label: string; shortLabel?: string; icon: LucideIcon; counter?: "toConfirm" | "emails" | "tickets" | "requests" };
 
-const HOME: Item = { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard };
+const HOME: Item = { href: "/tableau-de-bord", label: "Tableau de bord", shortLabel: "Accueil", icon: LayoutDashboard };
 const APPOINTMENTS: Item = { href: "/rendez-vous", label: "Rendez-vous", icon: CalendarDays, counter: "toConfirm" };
 const CLIENTS: Item = { href: "/clients", label: "Clients", icon: Users };
-const EMAILS: Item = { href: "/emails", label: "Emails reçus", icon: Inbox, counter: "emails" };
+const EMAILS: Item = { href: "/emails", label: "Emails reçus", shortLabel: "Emails", icon: Inbox, counter: "emails" };
 const PAYMENTS: Item = { href: "/paiements", label: "Paiements", icon: CreditCard };
 const TICKETS: Item = { href: "/tickets", label: "Tickets", icon: MessageSquare, counter: "tickets" };
 const SETTINGS: Item = { href: "/reglages", label: "Réglages", icon: Settings };
 
-const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
-  { title: "Suivi", items: [HOME, APPOINTMENTS, CLIENTS, EMAILS] },
-  { title: "Agences", items: [
-    { href: "/agences", label: "Agences", icon: Building2, counter: "requests" }, PAYMENTS, TICKETS, { href: "/boites", label: "Boîtes email", icon: Mailbox },
-  ] },
-  { title: "Système", items: [SETTINGS] },
-];
-const AGENCY_ITEMS = [HOME, APPOINTMENTS, CLIENTS, EMAILS, PAYMENTS, TICKETS, SETTINGS];
+const AGENCIES: Item = { href: "/agences", label: "Agences", icon: Building2, counter: "requests" };
+const MAILBOXES: Item = { href: "/boites", label: "Boîtes email", icon: Mailbox };
 
-function NavLink({ item, counters, className, activeClass, idleClass }: { item: Item; counters: Counters; className: string; activeClass: string; idleClass: string }) {
-  const active = usePathname().startsWith(item.href);
-  const value = item.counter ? counters[item.counter] : 0;
-  return (
-    <Link href={item.href} aria-current={active ? "page" : undefined}
-      className={`flex shrink-0 items-center font-medium whitespace-nowrap transition-colors focus-visible:outline-white ${className} ${active ? activeClass : idleClass}`}>
-      <item.icon size={18} aria-hidden="true" />
-      {item.label}
-      {value > 0 && <span className="ml-auto rounded-md bg-gold px-1.5 text-sm font-semibold text-brand-950">{value}</span>}
-    </Link>
-  );
-}
+type Role = Viewer["role"];
 
-/** Administrateur : menu vertical, groupé par type de travail. */
-export function AdminNavigation({ counters }: { counters: Counters }) {
+/** Menu complet, à gauche sur grand écran. */
+const MENU: Record<Role, { title?: string; items: Item[] }[]> = {
+  admin: [
+    { title: "Suivi", items: [HOME, APPOINTMENTS, CLIENTS, EMAILS] },
+    { title: "Agences", items: [AGENCIES, PAYMENTS, TICKETS, MAILBOXES] },
+    { title: "Système", items: [SETTINGS] },
+  ],
+  agency: [{ items: [HOME, APPOINTMENTS, CLIENTS, EMAILS, PAYMENTS, TICKETS, SETTINGS] }],
+};
+
+/** Téléphone : les pages les plus ouvertes restent sous le pouce, les autres sont dans « Plus ». */
+const TABS: Record<Role, Item[]> = {
+  admin: [HOME, APPOINTMENTS, AGENCIES, CLIENTS],
+  agency: [HOME, APPOINTMENTS, CLIENTS, EMAILS],
+};
+
+const countOf = (item: Item, counters: Counters) => (item.counter ? counters[item.counter] : 0);
+
+export function SideNavigation({ role, counters }: { role: Role; counters: Counters }) {
+  const path = usePathname();
   return (
-    <nav aria-label="Menu principal" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:gap-5 lg:overflow-visible lg:pb-4">
-      {ADMIN_GROUPS.map((group) => (
-        <div key={group.title} className="flex gap-1 lg:grid">
-          <p className="hidden px-3 pb-1 text-sm text-brand-100/80 lg:block">{group.title}</p>
-          {group.items.map((item) => (
-            <NavLink key={item.href} item={item} counters={counters} className="gap-3 rounded-lg px-3 py-2" activeClass="bg-white text-brand-900" idleClass="text-brand-100 hover:bg-brand-800 hover:text-white" />
-          ))}
+    <nav aria-label="Menu principal" className="grid gap-5 px-3 pb-4">
+      {MENU[role].map((group) => (
+        <div key={group.title ?? "menu"} className="grid gap-1">
+          {group.title && <p className="px-3 text-sm text-brand-100/80">{group.title}</p>}
+          {group.items.map((item) => {
+            const active = path.startsWith(item.href);
+            return (
+              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 font-medium transition-colors focus-visible:outline-white ${active ? "bg-white text-brand-900" : "text-brand-100 hover:bg-brand-800 hover:text-white"}`}>
+                <item.icon size={18} aria-hidden="true" />
+                {item.label}
+                <Count value={countOf(item, counters)} className="ml-auto" />
+              </Link>
+            );
+          })}
         </div>
       ))}
     </nav>
   );
 }
 
-/** Agence : onglets en haut de la page. */
-export function AgencyNavigation({ counters }: { counters: Counters }) {
+/** Barre fixée en bas de l'écran. `account` : nom de la personne et bouton de déconnexion, dans « Plus ». */
+export function BottomNavigation({ role, counters, account }: { role: Role; counters: Counters; account: ReactNode }) {
+  const path = usePathname();
+  const sheet = useRef<HTMLDialogElement>(null);
+  const others = MENU[role].flatMap((group) => group.items).filter((item) => !TABS[role].includes(item));
+  const inOthers = others.some((item) => path.startsWith(item.href));
+  const close = () => sheet.current?.close();
+  const tab = (active: boolean) =>
+    `relative grid w-full justify-items-center gap-1 border-t-[3px] px-1 pt-2 pb-2.5 text-[0.8125rem] leading-tight font-medium whitespace-nowrap focus-visible:outline-white ${active ? "border-gold text-white" : "border-transparent text-brand-100"}`;
+
   return (
-    <nav aria-label="Menu principal" className="-mx-3 flex gap-1 overflow-x-auto">
-      {AGENCY_ITEMS.map((item) => (
-        <NavLink key={item.href} item={item} counters={counters} className="gap-2 border-b-[3px] px-3 pt-2 pb-2.5" activeClass="border-gold text-white" idleClass="border-transparent text-brand-100 hover:border-brand-600 hover:text-white" />
-      ))}
+    <nav aria-label="Menu principal" className="fixed inset-x-0 bottom-0 z-40 bg-brand-900 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <ul className="mx-auto flex max-w-xl">
+        {TABS[role].map((item) => {
+          const active = path.startsWith(item.href);
+          return (
+            <li key={item.href} className="flex-auto">
+              <Link href={item.href} aria-current={active ? "page" : undefined} className={tab(active)}>
+                <item.icon size={22} aria-hidden="true" />
+                {item.shortLabel ?? item.label}
+                <Count value={countOf(item, counters)} className="absolute top-0.5 left-1/2 ml-2" />
+              </Link>
+            </li>
+          );
+        })}
+        <li className="flex-auto">
+          <button type="button" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()} className={tab(inOthers)}>
+            <Ellipsis size={22} aria-hidden="true" />
+            Plus
+            <Count value={others.reduce((total, item) => total + countOf(item, counters), 0)} className="absolute top-0.5 left-1/2" />
+          </button>
+        </li>
+      </ul>
+      {/* Un clic sur le fond touche la fenêtre elle-même : tout son contenu est dans le bloc intérieur. */}
+      <dialog ref={sheet} aria-label="Autres pages" onClick={(event) => event.target === event.currentTarget && close()}
+        className="mx-auto mt-auto mb-0 w-full max-w-xl rounded-t-2xl bg-surface text-ink">
+        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="mb-2 flex items-center justify-between pl-3">
+            <p className="text-lg font-semibold">Plus</p>
+            <button type="button" onClick={close} aria-label="Fermer" className="grid size-11 place-items-center rounded-lg text-ink-soft hover:bg-canvas"><X size={22} /></button>
+          </div>
+          <ul>
+            {others.map((item) => {
+              const active = path.startsWith(item.href);
+              return (
+                <li key={item.href}>
+                  <Link href={item.href} onClick={close} aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-4 rounded-lg px-3 py-3.5 text-base font-medium ${active ? "bg-brand-50 text-brand-700" : "hover:bg-canvas"}`}>
+                    <item.icon size={22} aria-hidden="true" className="text-brand-700" />
+                    {item.label}
+                    <Count value={countOf(item, counters)} className="ml-auto" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 border-t border-line pt-3 pl-3">{account}</div>
+        </div>
+      </dialog>
     </nav>
   );
+}
+
+function Count({ value, className }: { value: number; className: string }) {
+  if (!value) return null;
+  return <span className={`rounded-md bg-gold px-1.5 text-sm leading-5 font-semibold text-brand-950 ${className}`}>{value > 99 ? "99+" : value}</span>;
 }

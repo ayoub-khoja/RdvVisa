@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AgencyLogo } from "@/components/agency-logo";
 import { AgencyForm } from "@/components/forms/agency-form";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ export default async function AgencyPage({ params }: { params: Promise<{ id: str
   await requireAdmin();
   const data = await getAgency(await readId(params));
   if (!data) notFound();
-  const { agency, members } = data;
+  const { agency, members, logo } = data;
   const links = [
     { href: `/clients?agence=${agency.id}`, label: "Ses clients" },
     { href: `/rendez-vous?vue=upcoming&agence=${agency.id}`, label: "Ses rendez-vous" },
@@ -30,6 +31,7 @@ export default async function AgencyPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <Link href="/agences" className="mb-3 inline-block font-medium text-brand-700 hover:underline">Toutes les agences</Link>
+      <AgencyLogo agencyId={agency.id} version={logo} className="mb-4 max-h-16 max-w-44" />
       <PageHeader title={agency.name} description={agency.isInternal ? "Vos propres clients, sans agence cliente." : <Badge label={agency.active ? "Active" : "Suspendue"} tone={agency.active ? "success" : "danger"} />}>
         {!agency.isInternal && (
           <ActionButton action={setAgencyActiveAction} fields={{ id: agency.id, active: String(!agency.active) }} variant={agency.active ? "danger" : "secondary"}
@@ -37,7 +39,7 @@ export default async function AgencyPage({ params }: { params: Promise<{ id: str
             {agency.active ? "Suspendre" : "Réactiver"}
           </ActionButton>
         )}
-        <Modal variant="secondary" trigger="Modifier" title="Modifier l'agence"><AgencyForm agency={agency} /></Modal>
+        <Modal variant="secondary" trigger="Modifier" title="Modifier l'agence"><AgencyForm agency={agency} logo={logo} /></Modal>
       </PageHeader>
       <div className="mb-6 flex flex-wrap gap-2">{links.map((link) => <Link key={link.href} href={link.href} className={buttonClass({ variant: "secondary" })}>{link.label}</Link>)}</div>
       {!agency.isInternal && (

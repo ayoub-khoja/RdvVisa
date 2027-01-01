@@ -19,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 grid justify-items-center gap-2 sm:left-auto sm:justify-items-end">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-22 z-50 grid justify-items-center gap-2 sm:left-auto lg:bottom-4 sm:justify-items-end">
         {toasts.map((toast) => (
           <p key={toast.id} className="max-w-sm rounded-lg bg-ink px-4 py-3 text-white shadow-lg">{toast.message}</p>
         ))}
