@@ -23,6 +23,18 @@ export const agencies = sqliteTable("agencies", {
   createdAt: createdAt(),
 });
 
+/** Inscriptions envoyées depuis le site. Aucun compte n'existe avant la validation de l'administrateur. */
+export const agencyRequests = sqliteTable("agency_requests", {
+  id: id(),
+  agencyName: text("agency_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  phone: text("phone").notNull(),
+  city: text("city").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: createdAt(),
+});
+
 const agencyId = () =>
   integer("agency_id").notNull().references(() => agencies.id, { onDelete: "cascade" });
 

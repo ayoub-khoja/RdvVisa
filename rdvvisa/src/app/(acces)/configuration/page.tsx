@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "Configuration" };
 export default async function ConfigurationPage() {
   await connection();
   const problem = await startupProblem();
-  if (!problem) redirect("/");
+  if (!problem) redirect("/connexion");
   return (
     <>
-      <h1 className="text-2xl font-semibold">Il reste un réglage à faire</h1>
+      <h1 className="text-4xl leading-tight font-semibold tracking-tight">Il reste un réglage à faire</h1>
       {problem.missing.length > 0 ? (
         <>
           <p className="mt-3">Ajoutez ces variables dans Vercel, dans <strong>Settings</strong> puis <strong>Environment Variables</strong> :</p>

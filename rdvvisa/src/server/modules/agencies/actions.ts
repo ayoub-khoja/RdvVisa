@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { protectedAction } from "@/server/action";
 import { emailField, idField, moneyField, optionalText, requiredText } from "@/server/fields";
+import { approveRequest, refuseRequest } from "./requests";
 import { createAgency, createAgencyUser, resetUserPassword, setAgencyActive, setUserActive, updateAgency } from "./service";
 
 const agencyFields = {
@@ -22,6 +23,16 @@ export const createAgencyAction = protectedAction(
     return { message: `${agency.name} est créée.`, credentials: { email, password } };
   },
 );
+
+export const approveRequestAction = protectedAction("admin", z.object({ id: idField, monthlyFee: moneyField }), async (_viewer, { id, monthlyFee }) => {
+  const agency = await approveRequest(id, monthlyFee);
+  return { message: `${agency.name} est validée. Prévenez-la : elle peut se connecter.` };
+});
+
+export const refuseRequestAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
+  await refuseRequest(id);
+  return { message: "Demande refusée et supprimée." };
+});
 
 export const updateAgencyAction = protectedAction(
   "admin",

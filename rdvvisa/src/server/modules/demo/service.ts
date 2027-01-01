@@ -32,7 +32,7 @@ export async function loadDemo() {
   for (const [index, { email, ...agency }] of AGENCIES.entries()) {
     const agencyId = (await db.insert(agencies).values({ ...agency, isDemo: true }).returning({ id: agencies.id }).get()).id;
     const userId = (await db.insert(users).values({ name: agency.contactName, email, role: "agency", agencyId, passwordHash }).returning({ id: users.id }).get()).id;
-    const viewer: Viewer = { role: "agency", agencyId, userId, name: agency.contactName, email, mustChangePassword: false };
+    const viewer: Viewer = { role: "agency", agencyId, agencyName: agency.name, userId, name: agency.contactName, email, mustChangePassword: false };
     await addMailboxes(agencyId, [1, 2, 3].map((n) => `dossier${index * 3 + n}@exemple.test`));
     const boxes = await mailboxOptions(viewer);
 

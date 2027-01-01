@@ -1,3 +1,4 @@
+import { Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AgencyFilter } from "@/components/agency-filter";
@@ -58,7 +59,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
             ))}
           </Table>
         ) : (
-          <EmptyState title={q || status || agencyId ? "Aucun client ne correspond" : "Aucun client pour l'instant"}>
+          <EmptyState icon={Users} title={q || status || agencyId ? "Aucun client ne correspond" : "Aucun client pour l'instant"}>
             {!q && !status && !agencyId && <p>Ajoutez un client, ou importez toute votre liste d&apos;un coup.</p>}
           </EmptyState>
         )}

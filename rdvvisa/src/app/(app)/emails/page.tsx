@@ -1,3 +1,4 @@
+import { Inbox } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -67,7 +68,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
               </li>
             ))}
           </ul>
-        ) : <EmptyState title={status === "review" ? "Aucun email à vérifier" : "Aucun email ici"} />}
+        ) : <EmptyState icon={Inbox} title={status === "review" ? "Aucun email à vérifier" : "Aucun email ici"} />}
         <Pagination path="/emails" query={{ statut: status }} page={params.page} total={total} />
       </Panel>
     </>

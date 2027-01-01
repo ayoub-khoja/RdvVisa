@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PAGE_SIZE } from "@/lib/constants";
@@ -5,10 +6,10 @@ import { buttonClass } from "./button";
 
 export function PageHeader({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-ink-soft">{description}</p>}
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-base text-ink-soft">{description}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
@@ -29,10 +30,11 @@ export function Panel({ title, action, children, flush = false }: { title?: stri
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, icon: Icon, children }: { title: string; icon?: LucideIcon; children?: ReactNode }) {
   return (
     <div className="grid justify-items-center gap-2 px-6 py-12 text-center">
-      <p className="font-medium">{title}</p>
+      {Icon && <span className="mb-2 grid size-14 place-items-center rounded-full bg-brand-50 text-brand-700"><Icon size={26} aria-hidden="true" /></span>}
+      <p className="text-lg font-semibold">{title}</p>
       {children && <div className="max-w-md text-ink-soft">{children}</div>}
     </div>
   );
@@ -86,6 +88,24 @@ export function SearchForm({ label, value, hidden = {} }: { label: string; value
   );
 }
 
+export type Figure = { label: string; value: ReactNode; href?: string; alert?: boolean };
+
+/** Chiffres clés sur une ligne, avec un lien vers le détail. */
+export function Figures({ items }: { items: Figure[] }) {
+  return (
+    <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+      {items.map(({ label, value, href, alert }) => (
+        <div key={label} className="relative bg-surface px-5 py-4 last:odd:col-span-2 lg:last:odd:col-span-1">
+          <dt className="text-sm text-ink-soft">{label}</dt>
+          <dd className={`mt-0.5 text-2xl font-semibold tracking-tight sm:text-[1.75rem] ${alert ? "text-danger" : ""}`}>
+            {href ? <Link href={href} className="after:absolute after:inset-0 hover:underline">{value}</Link> : value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Tableau qui défile horizontalement dans son cadre sur petit écran. */
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
@@ -94,7 +114,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
         <thead className="border-b border-line bg-canvas/60 text-sm text-ink-soft">
           <tr>{head.map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-2.5 font-medium">{label || <span className="sr-only">Actions</span>}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-line [&_td]:px-5 [&_td]:py-3 [&_td]:align-middle">{children}</tbody>
+        <tbody className="divide-y divide-line [&_td]:px-5 [&_tr]:transition-colors [&_tr:hover]:bg-brand-50/60 [&_td]:py-3 [&_td]:align-middle">{children}</tbody>
       </table>
     </div>
   );

@@ -1,12 +1,12 @@
 import { APP_NAME } from "@/lib/constants";
 
+/** Un rendez-vous validé dont le trait s'envole vers une étoile. À poser sur un fond foncé. */
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 text-xl font-semibold tracking-tight ${className}`}>
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden="true">
-        <rect x="2" y="5" width="28" height="22" rx="5" fill="#f4b740" />
-        <path d="M21 5v22" stroke="#06251f" strokeWidth="2" strokeDasharray="2.5 2.5" />
-        <path d="m7 16.5 3.2 3.2L16.5 13" fill="none" stroke="#06251f" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+    <span className={`inline-flex items-center gap-2 text-xl font-semibold tracking-tight ${className}`}>
+      <svg viewBox="0 0 32 32" className="size-[1.6em]" aria-hidden="true">
+        <path d="M3.5 17.5 11 25 20.5 13" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M25.20 1.60L26.96 5.97L31.67 6.30L28.05 9.33L29.20 13.90L25.20 11.40L21.20 13.90L22.35 9.33L18.73 6.30L23.44 5.97Z" className="fill-gold" />
       </svg>
       {APP_NAME}
     </span>

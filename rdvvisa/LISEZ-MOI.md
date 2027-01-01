@@ -28,6 +28,7 @@ L'ancien dossier n'est pas modifié. Supprimez-le seulement après avoir vérifi
 ## Mettre en place vos données
 
 1. **Agences** : créez chaque agence. Son mot de passe provisoire s'affiche une seule fois.
+   Une agence peut aussi s'inscrire depuis le site : sa demande attend dans **Agences**, sans aucun accès, jusqu'à votre validation.
    Vos propres clients vont dans « Mes clients directs ».
 2. **Boîtes email** : collez les adresses de chaque agence, une par ligne.
 3. **Clients** : « Importer une liste », une ligne par client :
@@ -87,3 +88,8 @@ Règle centrale : toute requête sur des données d'agence passe par `scopeTo(vi
 
 Après une modification du code, lancez `npm run build` avant `LANCER.bat`.
 Dans une transaction, utilisez seulement `tx` : un appel à `getDb()` y resterait bloqué en local.
+
+## Page d'accueil publique
+
+`/` est la page publique (`src/app/(vitrine)`), `/tableau-de-bord` l'espace connecté. Textes : `src/components/vitrine/content.ts`.
+WhatsApp et email : `CONTACT` dans `src/lib/constants.ts`. La carte vient des données libres Natural Earth.

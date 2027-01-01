@@ -1,3 +1,4 @@
+import { MessageSquare } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AgencySelect } from "@/components/forms/agency-select";
@@ -61,7 +62,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Sear
               </li>
             ))}
           </ul>
-        ) : <EmptyState title="Aucun ticket ici" />}
+        ) : <EmptyState icon={MessageSquare} title="Aucun ticket ici" />}
         <Pagination path="/tickets" query={{ vue: view }} page={params.page} total={total} />
       </Panel>
     </>

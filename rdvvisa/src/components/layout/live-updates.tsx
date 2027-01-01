@@ -25,8 +25,11 @@ export function LiveUpdates({ counters }: { counters: Counters }) {
       const previous = known.current;
       if (JSON.stringify(next) === JSON.stringify(previous)) return;
       known.current = next;
-      if (next.latestAppointment > previous.latestAppointment) {
-        const message = `Nouveau rendez-vous reçu. ${next.toConfirm} à confirmer.`;
+      const messages = [
+        next.latestAppointment > previous.latestAppointment && `Nouveau rendez-vous reçu. ${next.toConfirm} à confirmer.`,
+        next.requests > previous.requests && "Une agence demande un compte.",
+      ].filter((message) => message !== false);
+      for (const message of messages) {
         toast(message);
         if ("Notification" in window && Notification.permission === "granted") new Notification("RdvVisa", { body: message });
       }

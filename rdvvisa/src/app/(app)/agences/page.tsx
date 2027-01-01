@@ -2,24 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AgencyForm } from "@/components/forms/agency-form";
 import { Badge } from "@/components/ui/badge";
+import { AgencyRequests } from "@/components/agency-requests";
 import { Modal } from "@/components/ui/modal";
 import { PageHeader, Panel, Table } from "@/components/ui/page";
 import { formatMoney } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/session";
+import { listRequests } from "@/server/modules/agencies/requests";
 import { listAgencies } from "@/server/modules/agencies/service";
 
 export const metadata: Metadata = { title: "Agences" };
 
 export default async function AgenciesPage() {
   await requireAdmin();
+  const [requests, agencies] = await Promise.all([listRequests(), listAgencies()]);
   return (
     <>
       <PageHeader title="Agences" description="Chaque agence voit seulement ses propres clients, rendez-vous, paiements et tickets.">
         <Modal trigger="Créer une agence" title="Créer une agence"><AgencyForm /></Modal>
       </PageHeader>
+      <AgencyRequests requests={requests} />
       <Panel flush>
         <Table head={["Agence", "Clients", "Boîtes email", "À confirmer", "Abonnement", "État"]}>
-          {(await listAgencies()).map(({ agency, clients, mailboxes, toConfirm }) => (
+          {agencies.map(({ agency, clients, mailboxes, toConfirm }) => (
             <tr key={agency.id}>
               <td className="min-w-48"><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></td>
               <td>{clients}</td><td>{mailboxes}</td><td>{toConfirm}</td>

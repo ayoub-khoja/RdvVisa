@@ -47,7 +47,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token || missingSettings().length) return null;
   const row = await getDb()
-    .select({ user: users, agencyActive: agencies.active })
+    .select({ user: users, agencyActive: agencies.active, agencyName: agencies.name })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .leftJoin(agencies, eq(agencies.id, users.agencyId))
@@ -58,7 +58,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const { id, name, email, mustChangePassword, role, agencyId } = row.user;
   const base = { userId: id, name, email, mustChangePassword };
   if (role === "admin") return { ...base, role, agencyId: null };
-  return agencyId && row.agencyActive ? { ...base, role, agencyId } : null;
+  return agencyId && row.agencyActive ? { ...base, role, agencyId, agencyName: row.agencyName ?? "" } : null;
 });
 
 export async function requireUser() {
@@ -69,6 +69,6 @@ export async function requireUser() {
 
 export async function requireAdmin() {
   const viewer = await requireUser();
-  if (viewer.role !== "admin") redirect("/");
+  if (viewer.role !== "admin") redirect("/tableau-de-bord");
   return viewer;
 }

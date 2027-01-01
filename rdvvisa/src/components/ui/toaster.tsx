@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 grid justify-items-center gap-2 sm:left-auto sm:justify-items-end">
         {toasts.map((toast) => (
-          <p key={toast.id} className="max-w-sm rounded-lg bg-brand-950 px-4 py-3 text-white shadow-lg">{toast.message}</p>
+          <p key={toast.id} className="max-w-sm rounded-lg bg-ink px-4 py-3 text-white shadow-lg">{toast.message}</p>
         ))}
       </div>
     </ToastContext>

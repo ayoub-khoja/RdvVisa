@@ -3,7 +3,7 @@ import { NotificationToggle } from "@/components/notification-toggle";
 import { PasswordForm } from "@/components/password-form";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { buttonClass } from "@/components/ui/button";
-import { TextField } from "@/components/ui/fields";
+import { PasswordField, TextField } from "@/components/ui/fields";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/server/auth/session";
@@ -67,7 +67,7 @@ async function CentralMailbox() {
       <p className="mb-4 text-ink-soft">La boîte unique vers laquelle toutes les autres transfèrent leurs emails TLScontact. Son mot de passe est enregistré chiffré.</p>
       <ActionForm action={connectMailAction}>
         <TextField label="Adresse email" name="username" type="email" autoComplete="off" />
-        <TextField label="Mot de passe d'application" name="password" type="password" autoComplete="off" hint="Avec Gmail, ce n'est pas votre mot de passe habituel : créez un « mot de passe d'application » dans votre compte Google." />
+        <PasswordField label="Mot de passe d'application" name="password" autoComplete="off" hint="Avec Gmail, ce n'est pas votre mot de passe habituel : créez un « mot de passe d'application » dans votre compte Google." />
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <TextField label="Serveur IMAP" name="host" defaultValue="imap.gmail.com" />
           <TextField label="Port" name="port" inputMode="numeric" defaultValue="993" />

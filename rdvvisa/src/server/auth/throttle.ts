@@ -9,13 +9,27 @@ const WINDOW_MS = 15 * 60_000;
 
 export type Limit = { key: string; max: number };
 
+const clientAddress = async () => (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+
 /**
  * Deux limites pour un même compte : stricte par adresse internet, plus large au total.
  * Un inconnu ne peut donc pas bloquer facilement le compte d'un autre.
  */
 export async function attemptLimits(subject: string): Promise<Limit[]> {
-  const address = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const address = await clientAddress();
   return [{ key: `${subject}|${address}`, max: 8 }, { key: subject, max: 60 }];
+}
+
+/** Limite un formulaire public : chaque envoi compte, réussi ou non. */
+export async function limitUses(action: string, max: { perAddress: number; total: number }, windowMs: number) {
+  const now = new Date();
+  const db = getDb();
+  await db.delete(failedAttempts).where(lt(failedAttempts.expiresAt, now)).run();
+  for (const { key, max: allowed } of [{ key: `${action}|${await clientAddress()}`, max: max.perAddress }, { key: action, max: max.total }]) {
+    const { count } = await db.insert(failedAttempts).values({ key, count: 1, expiresAt: new Date(now.getTime() + windowMs) })
+      .onConflictDoUpdate({ target: failedAttempts.key, set: { count: sql`${failedAttempts.count} + 1` } }).returning({ count: failedAttempts.count }).get();
+    if (count > allowed) throw new UserError("Trop de demandes pour le moment. Réessayez plus tard ou écrivez-nous sur WhatsApp.");
+  }
 }
 
 /** Exécute la vérification, compte l'échec et refuse de continuer au-delà de la limite. */

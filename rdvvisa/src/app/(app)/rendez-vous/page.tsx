@@ -1,3 +1,4 @@
+import { CalendarDays } from "lucide-react";
 import type { Metadata } from "next";
 import { AgencyFilter } from "@/components/agency-filter";
 import { AppointmentList } from "@/components/appointment-list";
@@ -50,7 +51,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
       ) : list && (
         <Panel flush>
           {list.rows.length ? <AppointmentList rows={list.rows} showAgency={isAdmin} /> : (
-            <EmptyState title={q ? "Aucun résultat pour cette recherche" : EMPTY[view]}>
+            <EmptyState icon={CalendarDays} title={q ? "Aucun résultat pour cette recherche" : EMPTY[view]}>
               {!q && <p>Les rendez-vous reconnus dans les emails arrivent ici automatiquement.</p>}
             </EmptyState>
           )}

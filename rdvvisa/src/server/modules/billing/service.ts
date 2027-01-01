@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, gte, lt, sql, sum, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, lt, sql, sum, type SQL } from "drizzle-orm";
 import { PAGE_SIZE, type ChargeStatus, type PaymentMethod } from "@/lib/constants";
 import { addMonths, formatMonth, today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -57,6 +57,20 @@ export async function billingTotals(viewer: Viewer) {
     .where(and(scopeTo(viewer, charges.agencyId), gte(payments.paidOn, `${month}-01`), lt(payments.paidOn, `${addMonths(month, 1)}-01`)))
     .get())?.value ?? 0;
   return { due, late, received };
+}
+
+/** Reste à payer de chaque agence, pour la vue d'ensemble de l'administrateur. */
+export async function dueByAgency() {
+  const rows = await getDb().select({ agencyId: charges.agencyId, due: sql<number>`sum(${charges.amount} - ${paidAmount})` }).from(charges)
+    .where(and(eq(charges.cancelled, false), gt(charges.amount, paidAmount))).groupBy(charges.agencyId).all();
+  return new Map(rows.map((row) => [row.agencyId, row.due]));
+}
+
+/** Prochaine échéance à régler, la plus ancienne d'abord. */
+export function nextCharge(viewer: Viewer) {
+  return getDb().select({ id: charges.id, label: charges.label, dueDate: charges.dueDate }).from(charges)
+    .where(and(scopeTo(viewer, charges.agencyId), eq(charges.cancelled, false), gt(charges.amount, paidAmount)))
+    .orderBy(asc(charges.dueDate), asc(charges.id)).limit(1).get();
 }
 
 export async function getCharge(viewer: Viewer, id: number) {

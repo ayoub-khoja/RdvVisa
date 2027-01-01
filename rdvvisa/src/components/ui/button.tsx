@@ -6,7 +6,7 @@ const VARIANTS = {
   danger: "border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
   quiet: "text-brand-700 hover:bg-brand-50",
 } as const;
-const SIZES = { md: "h-10 px-4", sm: "h-8 px-3 text-sm" } as const;
+const SIZES = { md: "h-10 px-4", sm: "h-8 px-3 text-sm", lg: "h-12 px-5 text-base" } as const;
 
 export type ButtonStyle = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
 

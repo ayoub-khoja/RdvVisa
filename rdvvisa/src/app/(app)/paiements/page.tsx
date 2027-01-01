@@ -1,3 +1,4 @@
+import { CreditCard } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AgencyFilter } from "@/components/agency-filter";
@@ -6,7 +7,7 @@ import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-f
 import { Badge } from "@/components/ui/badge";
 import { TextField } from "@/components/ui/fields";
 import { Modal } from "@/components/ui/modal";
-import { EmptyState, PageHeader, Pagination, Panel, Table, Tabs, withQuery } from "@/components/ui/page";
+import { EmptyState, Figures, PageHeader, Pagination, Panel, Table, Tabs, withQuery } from "@/components/ui/page";
 import { CHARGE_STATUS } from "@/lib/constants";
 import { formatDate, today } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -54,9 +55,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           </>
         )}
       </PageHeader>
-      <dl className="mb-6 flex flex-wrap gap-x-10 gap-y-4 rounded-xl border border-line bg-surface px-5 py-4">
-        {figures.map(([label, value]) => <div key={label}><dt className="text-sm text-ink-soft">{label}</dt><dd className="text-xl font-semibold">{formatMoney(value)}</dd></div>)}
-      </dl>
+      <Figures items={figures.map(([label, value]) => ({ label, value: formatMoney(value), alert: label === "Dont en retard" && value > 0 }))} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs label="Vues" items={VIEWS.map((item) => ({ href: withQuery("/paiements", { vue: item, agence: agencyId }), label: LABELS[item], active: item === view }))} />
         {isAdmin && <AgencyFilter agencies={agencies} value={agencyId} hidden={{ vue: view }} />}
@@ -75,7 +74,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
               </tr>
             ))}
           </Table>
-        ) : <EmptyState title={view === "late" ? "Aucun retard" : view === "open" ? "Rien à payer" : "Aucune échéance ici"} />}
+        ) : <EmptyState icon={CreditCard} title={view === "late" ? "Aucun retard" : view === "open" ? "Rien à payer" : "Aucune échéance ici"} />}
         <Pagination path="/paiements" query={{ vue: view, agence: agencyId }} page={params.page} total={total} />
       </Panel>
     </>

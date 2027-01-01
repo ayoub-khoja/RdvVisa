@@ -1,3 +1,4 @@
+import { Mailbox } from "lucide-react";
 import type { Metadata } from "next";
 import { AgencySelect } from "@/components/forms/agency-select";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -38,7 +39,7 @@ export default async function MailboxesPage() {
               </tr>
             ))}
           </Table>
-        ) : <EmptyState title="Aucune boîte enregistrée"><p>Ajoutez vos adresses : elles permettent de savoir à quelle agence appartient chaque email.</p></EmptyState>}
+        ) : <EmptyState icon={Mailbox} title="Aucune boîte enregistrée"><p>Ajoutez vos adresses : elles permettent de savoir à quelle agence appartient chaque email.</p></EmptyState>}
       </Panel>
     </>
   );

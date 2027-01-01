@@ -1,12 +1,14 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addDays, formatDate, today } from "@/lib/dates";
 
 import { parseMoney } from "@/lib/money";
 import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
-import { emails } from "@/server/db/schema";
+import { emails, users } from "@/server/db/schema";
 import { createFirstAdmin } from "@/server/modules/account/service";
-import { listAgencies } from "@/server/modules/agencies/service";
+import { approveRequest, findRequest, listRequests, refuseRequest, requestAgency } from "@/server/modules/agencies/requests";
+import { createAgency, getAgency, listAgencies } from "@/server/modules/agencies/service";
 import { listAppointments, setAppointmentStatus } from "@/server/modules/appointments/service";
 import { addPayment, billingTotals, createCharge, createMonthlyCharges, getCharge, listCharges } from "@/server/modules/billing/service";
 import { getClient, importClients, listClients, updateClient } from "@/server/modules/clients/service";
@@ -25,6 +27,7 @@ let b: Awaited<ReturnType<typeof makeAgency>>;
 const inDays = (days: number) => addDays(today(), days);
 const slot = (days: number) => ({ date: inDays(days), time: "09:00", center: "Tunis" });
 const body = (reference: string, days: number) => `Référence : ${reference}\nRendez-vous : ${formatDate(inDays(days))} à 09:00`;
+const userByEmail = (email: string) => getDb().select().from(users).where(eq(users.email, email)).get();
 const emailCount = async () => (await getDb().select().from(emails).all()).length;
 const lastEmail = async (viewer: Viewer) => (await listEmails(viewer, { status: "review" })).rows[0]!.id;
 
@@ -183,5 +186,38 @@ describe("tickets, installation et exemple", () => {
     const secret = encrypt("mot de passe é");
     expect(secret).not.toContain("passe");
     expect(decrypt(secret)).toBe("mot de passe é");
+  });
+});
+
+describe("inscription d'une agence", () => {
+  const request = { agencyName: "Voyages Sahel", contactName: "Sami", phone: "22 111 222", city: "Sousse", email: "sahel@exemple.test" };
+
+  it("n'ouvre aucun compte avant la validation, puis garde le mot de passe choisi", async () => {
+    await requestAgency({ ...request, passwordHash: "empreinte-choisie" });
+    const [pending] = (await listRequests()).filter((row) => row.email === request.email);
+    expect(pending).not.toHaveProperty("passwordHash");
+    expect(await userByEmail(request.email)).toBeUndefined();
+
+    const { id } = await approveRequest(pending!.id, 80_000);
+    expect(await userByEmail(request.email)).toMatchObject({ role: "agency", agencyId: id, passwordHash: "empreinte-choisie", mustChangePassword: false });
+    expect((await getAgency(id))!.agency).toMatchObject({ name: "Voyages Sahel", monthlyFee: 80_000, active: true });
+    await expect(approveRequest(pending!.id, 0)).rejects.toThrow("déjà été traitée");
+  });
+
+  it("ne remplace ni un compte existant ni la demande d'un autre", async () => {
+    await requestAgency({ ...request, passwordHash: "intrus" });
+    expect(await findRequest(request.email)).toBeUndefined();
+    await requestAgency({ ...request, email: "double@exemple.test", passwordHash: "premier" });
+    await requestAgency({ ...request, email: "double@exemple.test", passwordHash: "second" });
+    expect((await findRequest("double@exemple.test"))!.passwordHash).toBe("premier");
+  });
+
+  it("garde la demande si l'adresse a reçu un compte entre-temps", async () => {
+    await createAgency({ name: "Double", contactName: "", phone: "", city: "", monthlyFee: 0 }, { name: "D", email: "double@exemple.test" });
+    const row = (await findRequest("double@exemple.test"))!;
+    await expect(approveRequest(row.id, 0)).rejects.toThrow("déjà un compte");
+    expect(await findRequest("double@exemple.test")).toBeDefined();
+    await refuseRequest(row.id);
+    expect(await findRequest("double@exemple.test")).toBeUndefined();
   });
 });

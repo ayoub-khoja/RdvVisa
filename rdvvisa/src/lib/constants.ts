@@ -1,4 +1,8 @@
 export const APP_NAME = "RdvVisa";
+export const SITE_URL = "https://www.rdvvisa.app";
+
+/** Coordonnées affichées sur la page d'accueil publique. */
+export const CONTACT = { phone: "+216 99 957 980", whatsapp: "21699957980", email: "ramez.it.solutions@gmail.com" } as const;
 
 /** Délai annoncé par le consulat pour l'attribution après inscription (déc. 2026). */
 export const WAITLIST_DAYS = 60;

@@ -13,6 +13,14 @@
   --color-brand-100: #d7ebe4;
   --color-brand-50: #edf6f2;
 
+  /* Vitrine : bleu Europe et or des étoiles, avec le vert passeport. */
+  --color-europe-950: #071a52;
+  --color-europe-900: #0b2470;
+  --color-europe-700: #1d45b4;
+  --color-europe-100: #dfe8fd;
+  --color-gold: #f7c232;
+  --color-gold-strong: #ffd45c;
+
   --color-canvas: #f2f5f3;
   --color-surface: #ffffff;
   --color-line: #dbe3df;
@@ -29,8 +37,28 @@
   --color-danger-soft: #fbe1de;
 }
 
+/* Espace agence, et pages publiques qui y mènent : mêmes composants, en bleu. L'administrateur garde le vert. */
+@layer theme {
+  [data-space="agency"] {
+    --color-brand-950: #071a52;
+    --color-brand-900: #0b2470;
+    --color-brand-800: #143190;
+    --color-brand-700: #1d45b4;
+    --color-brand-600: #2a57cf;
+    --color-brand-100: #dfe8fd;
+    --color-brand-50: #eff4fe;
+    --color-canvas: #f0f3fa;
+    --color-line: #d8e0ef;
+    --color-ink: #0d1733;
+    --color-ink-soft: #4f5b78;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+}
+
 @layer base {
-  html { color-scheme: light; }
+  html { color-scheme: light; scroll-behavior: smooth; }
+  section[id] { scroll-margin-top: 5rem; }
   body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; }
   h1, h2, h3 { text-wrap: balance; }
   button, [role="button"], summary { cursor: pointer; }
@@ -39,6 +67,17 @@
   dialog::backdrop { background: rgb(6 37 31 / 0.5); }
 }
 
+/* Les terres voisines se fondent dans le bleu : pas de bord net autour de la carte. */
+.map-fade {
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 84%, transparent), linear-gradient(transparent, #000 7%, #000 97%, transparent);
+  mask-composite: intersect;
+}
+
+/* Les étoiles s'allument l'une après l'autre, de Tunis vers l'Europe. */
+@keyframes star-on { from { opacity: 0; transform: scale(0.2); } }
+.star-on { animation: star-on 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; transform-box: fill-box; transform-origin: center; }
+
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

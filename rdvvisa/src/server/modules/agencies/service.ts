@@ -10,7 +10,7 @@ export type AgencyInput = { name: string; contactName: string; phone: string; ci
 const isUniqueViolation = (error: unknown) => String((error as { code?: string; cause?: { code?: string } }).code
   ?? (error as { cause?: { code?: string } }).cause?.code).startsWith("SQLITE_CONSTRAINT");
 
-async function uniqueEmail<T>(run: () => Promise<T>) {
+export async function uniqueEmail<T>(run: () => Promise<T>) {
   try {
     return await run();
   } catch (error) {
