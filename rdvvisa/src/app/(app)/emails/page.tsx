@@ -10,12 +10,15 @@ import { EMAIL_STATUS, REVIEW_REASON, keysOf } from "@/lib/constants";
 import { readParams, type SearchParams } from "@/lib/params";
 import { requireUser } from "@/server/auth/session";
 import { getCounters } from "@/server/modules/dashboard/service";
-import { pasteEmailAction, syncMailAction } from "@/server/modules/mail/actions";
+import { pasteEmailAction, readMailboxesAction } from "@/server/modules/mail/actions";
+import { countConnected } from "@/server/modules/mail/direct";
 import { mailboxOptions } from "@/server/modules/mail/mailboxes";
+import { isReceptionReady } from "@/server/modules/mail/reception";
 import { listEmails } from "@/server/modules/mail/service";
-import { getMailStatus } from "@/server/modules/mail/sync";
 
 export const generateMetadata = pageTitle("Emails reçus");
+/** Lire toutes les boîtes peut durer. */
+export const maxDuration = 60;
 
 const STATUSES = keysOf(EMAIL_STATUS);
 
@@ -27,7 +30,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
   const status = params.oneOf("statut", STATUSES) ?? "review";
   const { rows, total } = await listEmails(viewer, { status, page: params.page });
   const counters = await getCounters(viewer);
-  const mail = isAdmin ? await getMailStatus() : null;
+  const connected = isAdmin ? await countConnected() : 0;
   const boxes = await mailboxOptions(viewer);
 
   return (
@@ -43,12 +46,12 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
             </ActionForm>
           </Modal>
         )}
-        {mail && <ActionButton action={syncMailAction}>{t("Chercher les nouveaux emails")}</ActionButton>}
+        {connected > 0 && <ActionButton action={readMailboxesAction}>{t("Chercher les nouveaux emails")}</ActionButton>}
       </PageHeader>
-      {isAdmin && !mail && (
-        <p className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning">{t("La boîte centrale n'est pas encore connectée.")}{" "}<Link href="/reglages" className="font-semibold underline">{t("La connecter dans Réglages")}</Link></p>
+      {isAdmin && !connected && !isReceptionReady() && (
+        <p className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-warning">{t("Aucune boîte n'est connectée : les emails n'arrivent pas encore seuls.")}{" "}<Link href="/boites" className="font-semibold underline">{t("Connecter une boîte")}</Link></p>
       )}
-      {mail?.lastError && <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-danger">{t("Dernière lecture en échec.")} {stored(mail.lastError)}</p>}
+      {counters.silentBoxes > 0 && <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-danger">{t("{count} boîte(s) ne répondent plus.", { count: counters.silentBoxes })}{" "}<Link href="/boites" className="font-semibold underline">{t("Voir les boîtes")}</Link></p>}
       <div className="mb-4">
         <Tabs label={t("Statut")} items={STATUSES.map((item) => ({ href: withQuery("/emails", { statut: item }), label: t(EMAIL_STATUS[item].label), active: item === status, count: item === "review" ? counters.emails : undefined }))} />
       </div>

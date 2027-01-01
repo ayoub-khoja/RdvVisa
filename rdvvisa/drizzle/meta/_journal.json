@@ -43,6 +43,20 @@
       "when": 1798824875236,
       "tag": "0005_alarms",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798838641628,
+      "tag": "0006_client_addresses",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798839122121,
+      "tag": "0007_mailbox_access",
+      "breakpoints": true
     }
   ]
 }

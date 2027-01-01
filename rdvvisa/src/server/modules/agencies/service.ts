@@ -1,8 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { hashPassword, temporaryPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db";
-import { agencies, agencyLogos, appointments, clients, mailboxes, pushDevices, sessions, users } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clientAddresses, clients, mailboxes, pushDevices, sessions, users } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 import { saveLogo, type LogoChange } from "./logo";
 
@@ -95,7 +95,7 @@ export function listAgencies() {
   const clientCounts = db.select({ agencyId: clients.agencyId, value: count().as("client_total") }).from(clients)
     .groupBy(clients.agencyId).as("client_counts");
   const mailboxCounts = db.select({ agencyId: mailboxes.agencyId, value: count().as("mailbox_total") }).from(mailboxes)
-    .groupBy(mailboxes.agencyId).as("mailbox_counts");
+    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, mailboxes.id)).where(isNull(clientAddresses.mailboxId)).groupBy(mailboxes.agencyId).as("mailbox_counts");
   const pending = db.select({ agencyId: appointments.agencyId, value: count().as("pending_total") }).from(appointments)
     .where(eq(appointments.status, "to_confirm")).groupBy(appointments.agencyId).as("pending_counts");
   return db.select({

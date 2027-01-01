@@ -5,6 +5,8 @@ import { isValidIsoDate } from "@/lib/dates";
 import { protectedAction } from "@/server/action";
 import { UserError } from "@/server/errors";
 import { idField, optionalDate, optionalId, optionalText, requiredText } from "@/server/fields";
+import { createClientAddress } from "@/server/modules/mail/addresses";
+import { isReceptionReady } from "@/server/modules/mail/reception";
 import { createClient, importClients, setClientClosed, updateClient } from "./service";
 
 const clientFields = {
@@ -21,7 +23,9 @@ export const createClientAction = protectedAction(
   "user",
   z.object({ ...clientFields, agencyId: optionalId }),
   async (viewer, { agencyId, ...input }) => {
-    await createClient(viewer, agencyId, input);
+    const id = await createClient(viewer, agencyId, input);
+    // Sans boîte choisie, le nouveau client reçoit tout de suite la sienne.
+    if (!input.mailboxId && isReceptionReady()) await createClientAddress(viewer, id);
     return { message: "{name} est ajouté.", params: { name: input.fullName } };
   },
 );

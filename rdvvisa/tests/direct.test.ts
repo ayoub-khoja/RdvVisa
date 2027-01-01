@@ -1,0 +1,149 @@
+import { eq } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFormatters } from "@/i18n/format";
+import { addDays, today } from "@/lib/dates";
+import type { Viewer } from "@/server/auth/viewer";
+import { getDb } from "@/server/db";
+import { mailboxAccess } from "@/server/db/schema";
+import { getClient } from "@/server/modules/clients/service";
+import { getCounters } from "@/server/modules/dashboard/service";
+import { connectMailbox, readDueMailboxes, readMailbox } from "@/server/modules/mail/direct";
+import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
+import { listEmails } from "@/server/modules/mail/service";
+import { makeAdmin, makeAgency, makeClient } from "./helpers";
+
+/** Faux serveur de messagerie : des dossiers, des messages, un mot de passe. */
+type Stored = { uid: number; raw: string; at: Date };
+const server = { password: "abcdefghijklmnop", down: false, validity: 1n, folders: new Map<string, Stored[]>(), fetched: [] as number[], logins: 0 };
+
+vi.mock("imapflow", () => ({
+  ImapFlow: class {
+    path = "";
+    constructor(private options: { auth: { pass: string } }) {}
+    on() {}
+    close() {}
+    async logout() {}
+    async connect() {
+      server.logins++;
+      if (server.down) throw Object.assign(new Error("panne"), { code: "ETIMEDOUT" });
+      if (this.options.auth.pass !== server.password) throw Object.assign(new Error("refus"), { authenticationFailed: true });
+    }
+    async list() { return [{ path: "INBOX" }, { path: "[Gmail]/Spam", specialUse: "\\Junk" }]; }
+    async mailboxOpen(path: string, { readOnly }: { readOnly: boolean }) {
+      if (!readOnly) throw new Error("écriture interdite");
+      this.path = path;
+      return { uidValidity: server.validity, uidNext: Math.max(0, ...this.messages().map(({ uid }) => uid)) + 1 };
+    }
+    messages() { return server.folders.get(this.path) ?? []; }
+    async search(query: { uid?: string; since?: Date; or?: { text: string }[] }) {
+      if (query.uid) return this.messages().filter(({ uid }, index, all) => uid >= Number(query.uid!.split(":")[0]) || index === all.length - 1).map(({ uid }) => uid);
+      return this.messages().filter(({ at, raw }) => at >= query.since! && (!query.or || query.or.some(({ text }) => raw.toLowerCase().includes(text)))).map(({ uid }) => uid);
+    }
+    async fetchOne(uid: string) {
+      server.fetched.push(Number(uid));
+      const found = this.messages().find((message) => message.uid === Number(uid))!;
+      return { source: Buffer.from(found.raw), internalDate: found.at };
+    }
+  },
+}));
+
+const day = addDays(today(), 20);
+const written = createFormatters("fr").formatDate(day);
+let next = 1;
+function put(folder: string, subject: string, body: string, { from = "no-reply@tlscontact.com", dmarc = "pass", at = new Date() } = {}) {
+  const uid = next++;
+  const raw = `Authentication-Results: mx.google.com; dmarc=${dmarc}\r\nFrom: ${from}\r\nTo: x@gmail.com\r\nSubject: ${subject}\r\nMessage-ID: <${uid}@test>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}`;
+  server.folders.set(folder, [...(server.folders.get(folder) ?? []), { uid, raw, at }]);
+  return uid;
+}
+
+let admin: Viewer;
+let a: Awaited<ReturnType<typeof makeAgency>>;
+let box: number;
+const access = async () => (await getDb().select().from(mailboxAccess).where(eq(mailboxAccess.mailboxId, box)).get())!;
+const set = (values: Partial<typeof mailboxAccess.$inferInsert>) => getDb().update(mailboxAccess).set(values).where(eq(mailboxAccess.mailboxId, box)).run();
+
+beforeAll(async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  admin = await makeAdmin();
+  a = await makeAgency("alpha");
+  await addMailboxes(a.id, ["visa@gmail.com", "visa@hotmail.com"]);
+  box = (await mailboxOptions(a.viewer)).find(({ address }) => address === "visa@gmail.com")!.id;
+});
+beforeEach(() => { server.fetched = []; server.down = false; });
+
+describe("connexion directe d'une boîte", () => {
+  it("refuse un mauvais mot de passe sans rien enregistrer, et explique le cas de Microsoft", async () => {
+    await expect(connectMailbox(box, { host: "", port: 993, password: "faux" })).rejects.toThrow("Connexion refusée");
+    expect(await access()).toBeUndefined();
+    const other = (await mailboxOptions(a.viewer)).find(({ address }) => address === "visa@hotmail.com")!.id;
+    await expect(connectMailbox(other, { host: "", port: 993, password: "x" })).rejects.toThrow("Microsoft");
+    await expect(connectMailbox(a.mailboxId, { host: "", port: 993, password: "x" })).rejects.toThrow("serveur IMAP");
+  });
+
+  it("accepte le mot de passe copié chez Google et le garde chiffré", async () => {
+    await connectMailbox(box, { host: "", port: 993, password: "abcd efgh ijkl mnop" });
+    expect(await access()).toMatchObject({ host: "imap.gmail.com" });
+    expect((await access()).passwordEncrypted).not.toContain("abcd");
+  });
+
+  it("trie les anciens emails, puis lit seulement les nouveaux", async () => {
+    const client = await makeClient(a.viewer, "Sami Trabelsi", { reference: "DIR0001", mailboxId: box });
+    const old = new Date(Date.now() - 10 * 86_400_000);
+    put("INBOX", "Facture", "privé", { from: "ami@exemple.test", at: old });
+    const wanted = put("INBOX", "Votre rendez-vous TLScontact", `Référence : DIR0001\nRendez-vous : ${written} à 09:00`, { at: old });
+    const recent = put("INBOX", "Bonjour", "privé", { from: "ami@exemple.test" });
+    expect(await readMailbox(box)).toMatchObject({ registered: 1, skipped: 1 });
+    expect(server.fetched).toEqual([wanted, recent]);
+    expect((await getClient(a.viewer, client))!.history[0]).toMatchObject({ date: day });
+    expect((await listEmails(admin, {})).total).toBe(1);
+
+    server.fetched = [];
+    expect(await readMailbox(box)).toMatchObject({ registered: 0 });
+    expect(server.fetched).toEqual([]);
+    const code = put("INBOX", "Your verification code", "Your TLScontact code: 123456");
+    expect(await readMailbox(box)).toMatchObject({ info: 1 });
+    expect(server.fetched).toEqual([code]);
+  });
+
+  it("lit aussi les indésirables, sans croire un expéditeur non vérifié", async () => {
+    const text = `Référence : DIR0001\nRendez-vous : ${createFormatters("fr").formatDate(addDays(day, 3))} à 10:00`;
+    put("[Gmail]/Spam", "Votre rendez-vous TLScontact", text, { dmarc: "none" });
+    expect(await readMailbox(box)).toMatchObject({ review: 1, registered: 0 });
+    put("[Gmail]/Spam", "Votre rendez-vous TLScontact", text);
+    expect(await readMailbox(box)).toMatchObject({ registered: 1 });
+  });
+
+  it("ne lance pas deux lectures en même temps et attend son tour", async () => {
+    server.logins = 0;
+    await readDueMailboxes();
+    expect(server.logins).toBe(0);
+    await set({ nextReadAt: new Date(0) });
+    await Promise.all([readDueMailboxes(), readDueMailboxes()]);
+    expect(server.logins).toBe(1);
+  });
+
+  it("prévient quand la boîte ne répond plus, et reprend sans rien perdre", async () => {
+    server.down = true;
+    await readMailbox(box);
+    expect((await getCounters(admin)).silentBoxes).toBe(0); // Une coupure courte ne dérange personne.
+    await set({ failedSince: new Date(Date.now() - 11 * 60_000) });
+    expect((await getCounters(admin)).silentBoxes).toBe(1);
+    expect((await getCounters(a.viewer)).silentBoxes).toBe(0);
+    const missed = put("INBOX", "Activation de votre compte TLScontact", "code 777888");
+    server.down = false;
+    expect(await readMailbox(box)).toMatchObject({ info: 1 });
+    expect(server.fetched).toEqual([missed]);
+    expect(await access()).toMatchObject({ failedSince: null, lastError: null });
+  });
+
+  it("espace les essais quand le mot de passe est refusé", async () => {
+    server.password = "autre";
+    await readMailbox(box);
+    expect((await getCounters(admin)).silentBoxes).toBe(1);
+    expect((await access()).nextReadAt.getTime()).toBeGreaterThan(Date.now() + 25 * 60_000);
+    await connectMailbox(box, { host: "", port: 993, password: "autre" });
+    expect((await getCounters(admin)).silentBoxes).toBe(0);
+    expect(Object.keys((await access()).positions)).toEqual(["INBOX", "[Gmail]/Spam"]);
+  });
+});

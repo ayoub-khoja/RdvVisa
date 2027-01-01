@@ -6,8 +6,9 @@ import { createI18n, type I18n, type Message, type Params } from "@/i18n/transla
 import { PAYMENT_ALERT_MINUTES, REVIEW_REASON, payDeadline } from "@/lib/constants";
 import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
-import { agencies, agencyRequests, appointments, clients, emails, mailboxes, pushDevices, seenAlarms, sentAlerts, slotPayments, ticketMessages, tickets, users } from "@/server/db/schema";
+import { agencies, agencyRequests, appointments, clientAddresses, clients, emails, mailboxAccess, mailboxes, pushDevices, seenAlarms, sentAlerts, slotPayments, ticketMessages, tickets, users } from "@/server/db/schema";
 import { URGENT_MS, awaitsPayment } from "@/server/modules/appointments/service";
+import { isSilent } from "@/server/modules/mail/silent";
 import { getPaymentDelay } from "@/server/modules/preferences/service";
 import { sendToDevices, type Notice } from "./service";
 
@@ -61,6 +62,29 @@ async function emailAlerts(delay: number): Promise<Alert[]> {
     title: "Email TLScontact à vérifier vite",
     body: "{reason}. S'il y a un rendez-vous, il faut peut-être le payer avant le {deadline}.",
     params: { reason: { text: REVIEW_REASON[row.reason ?? "no_date"] }, deadline: { moment: payDeadline(row.receivedAt, delay) } },
+  }));
+}
+
+/** Email de compte TLScontact, sans rendez-vous à l'intérieur : souvent un code à recopier vite. Une fois, sans alarme. */
+async function infoAlerts(): Promise<Alert[]> {
+  const rows = await getDb().select({ id: emails.id, subject: emails.subject, agencyId: mailboxes.agencyId, address: mailboxes.address, client: clients.fullName }).from(emails)
+    .innerJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, emails.mailboxId))
+    .leftJoin(clients, eq(clients.id, clientAddresses.clientId))
+    .where(and(eq(emails.status, "info"), gt(emails.receivedAt, recent()))).all();
+  return rows.map((row) => ({
+    key: `info:${row.id}`, tag: `info-${row.id}`, agencyId: row.agencyId, admin: true, url: `/emails/${row.id}`,
+    title: "Email pour {client}", body: "{subject}", params: { client: row.client ?? row.address, subject: row.subject },
+  }));
+}
+
+/** Boîte qui ne répond plus : sans elle, un rendez-vous passerait inaperçu. */
+async function silentAlerts(): Promise<Alert[]> {
+  const rows = await getDb().select({ id: mailboxAccess.mailboxId, address: mailboxes.address, since: mailboxAccess.failedSince, error: mailboxAccess.lastError })
+    .from(mailboxAccess).innerJoin(mailboxes, eq(mailboxes.id, mailboxAccess.mailboxId)).where(isSilent()).all();
+  return rows.map((row) => ({
+    key: `box:${row.id}:${row.since?.getTime()}`, tag: `box-${row.id}`, agencyId: null, admin: true, url: "/boites",
+    title: "Une boîte email ne répond plus", body: "{address} : ses nouveaux rendez-vous n'arrivent plus. Reconnectez-la.", params: { address: row.address },
   }));
 }
 
@@ -138,7 +162,7 @@ async function claim(alerts: Alert[]) {
 /** Cherche ce qui mérite une notification et l'envoie aux comptes concernés. Une alarme revient tant que personne n'a réagi. */
 export async function dispatchAlerts() {
   const delay = await getPaymentDelay();
-  const alerts = await claim((await Promise.all([paymentAlerts(delay), emailAlerts(delay), requestAlerts(), ticketAlerts()])).flat());
+  const alerts = await claim((await Promise.all([paymentAlerts(delay), emailAlerts(delay), infoAlerts(), silentAlerts(), requestAlerts(), ticketAlerts()])).flat());
   if (!alerts.length) return;
   const seen = await readSeen(alerts);
 

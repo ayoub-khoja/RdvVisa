@@ -10,6 +10,6 @@ export async function GET(request: Request) {
   if (!sameSecret(request.headers.get("authorization") ?? "", `Bearer ${requiredEnv("CRON_SECRET")}`)) {
     return new Response("Accès refusé", { status: 401 });
   }
-  await runBackgroundTasks();
+  await runBackgroundTasks({ catchUpReception: true });
   return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

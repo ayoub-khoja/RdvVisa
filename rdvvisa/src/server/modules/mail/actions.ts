@@ -3,42 +3,49 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { msg, type Message, type Params } from "@/i18n/translate";
+import { msg } from "@/i18n/translate";
 import { protectedAction } from "@/server/action";
 import { getDb } from "@/server/db";
 import { mailboxes } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 import { dateField, emailField, idField, optionalText, requiredText, timeField } from "@/server/fields";
+import { createClientAddress } from "./addresses";
+import { connectMailbox, disconnectMailbox, readAllMailboxes, readMailbox } from "./direct";
 import { ingestEmail } from "./ingest";
 import { addMailboxes, deleteMailbox } from "./mailboxes";
+import { checkReception } from "./reception";
 import { ignoreEmail, resolveEmail } from "./service";
-import { removeMailConnection, saveMailConnection, syncMail, type SyncReport } from "./sync";
 
-function describe(report: SyncReport | null): { message: Message; params?: Params } {
-  if (!report) return { message: "Une lecture est déjà en cours. Réessayez dans une minute." };
-  const { registered, review } = report;
-  if (registered + review === 0) return { message: "Aucun nouvel email TLScontact." };
-  return { message: "{registered} email(s) enregistré(s), {review} à vérifier.", params: { registered, review } };
-}
-
-export const connectMailAction = protectedAction(
+export const connectMailboxAction = protectedAction(
   "admin",
-  z.object({
-    host: requiredText("Serveur"), port: z.coerce.number(msg("Port non valide.")).int().min(1).max(65535),
-    username: emailField, password: requiredText("Mot de passe d'application"),
-  }),
-  async (_viewer, input) => {
-    await saveMailConnection({ ...input, secure: input.port !== 143 });
-    const { message, params } = describe(await syncMail());
-    return { message: "Boîte connectée. {report}", params: { report: { text: message, params } } };
+  z.object({ id: idField, host: optionalText(200), port: z.coerce.number(msg("Port non valide.")).int().min(1).max(65535), password: requiredText("Mot de passe d'application") }),
+  async (_viewer, { id, ...input }) => {
+    await connectMailbox(id, input);
+    const report = await readMailbox(id);
+    return { message: "Boîte connectée. {count} email(s) TLScontact trouvé(s).", params: { count: report ? report.registered + report.review + report.info : 0 } };
   },
 );
 
-export const syncMailAction = protectedAction("admin", z.object({}), async () => describe(await syncMail()));
+export const readMailboxesAction = protectedAction("admin", z.object({}), async () => {
+  const { registered, review, info } = await readAllMailboxes();
+  return registered + review + info
+    ? { message: "{registered} email(s) enregistré(s), {review} à vérifier.", params: { registered: registered + info, review } }
+    : { message: "Aucun nouvel email TLScontact." };
+});
 
-export const disconnectMailAction = protectedAction("admin", z.object({}), async () => {
-  await removeMailConnection();
-  return { message: "Boîte centrale déconnectée. Son mot de passe est effacé." };
+export const disconnectMailboxAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
+  await disconnectMailbox(id);
+  return { message: "Boîte déconnectée. Son mot de passe est effacé." };
+});
+
+export const createClientAddressAction = protectedAction("user", z.object({ clientId: idField }), async (viewer, { clientId }) => {
+  const address = await createClientAddress(viewer, clientId);
+  return { message: "Adresse créée : {address}", params: { address } };
+});
+
+export const checkReceptionAction = protectedAction("admin", z.object({}), async () => {
+  await checkReception();
+  return { message: "Tout est prêt : les emails des clients arrivent directement." };
 });
 
 export const addMailboxesAction = protectedAction(
@@ -61,7 +68,7 @@ export const deleteMailboxAction = protectedAction("admin", z.object({ id: idFie
   return { message: "Boîte supprimée." };
 });
 
-/** Ajout à la main d'un email reçu, utile avant la connexion de la boîte centrale. */
+/** Ajout à la main d'un email reçu, utile quand sa boîte n'est pas connectée. */
 export const pasteEmailAction = protectedAction(
   "user",
   z.object({ mailboxId: idField, subject: optionalText(500), body: requiredText("Texte de l'email", 50_000) }),

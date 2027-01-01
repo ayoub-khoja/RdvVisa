@@ -1,0 +1,185 @@
+import { createHmac, randomUUID } from "node:crypto";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFormatters } from "@/i18n/format";
+import { addDays, today } from "@/lib/dates";
+import { POST } from "@/app/api/emails/reception/route";
+import type { Viewer } from "@/server/auth/viewer";
+import { getCounters } from "@/server/modules/dashboard/service";
+import { getClient } from "@/server/modules/clients/service";
+import { createClientAddress, getClientAddress } from "@/server/modules/mail/addresses";
+import { listMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
+import { findCode, isAccountEmail } from "@/server/modules/mail/parser";
+import { catchUp, checkReception, isSignedByResend, takeEmail } from "@/server/modules/mail/reception";
+import { clientEmails, getEmail } from "@/server/modules/mail/service";
+import { pendingAlarms } from "@/server/modules/push/alerts";
+import { createI18n } from "@/i18n/translate";
+import { makeAdmin, makeAgency, makeClient } from "./helpers";
+
+vi.mock("next/server", () => ({ after: () => undefined }));
+
+const SECRET = `whsec_${Buffer.from("cle-de-test-pour-la-signature").toString("base64")}`;
+const store = new Map<string, Record<string, unknown>>();
+const calls: string[] = [];
+let domain: Record<string, unknown> | null = null;
+let down = false;
+
+let admin: Viewer;
+let a: Awaited<ReturnType<typeof makeAgency>>;
+let b: Awaited<ReturnType<typeof makeAgency>>;
+let client: number;
+let address: string;
+const day = addDays(today(), 20);
+const written = createFormatters("fr").formatDate(day);
+
+/** Dépose un email chez le faux Resend et renvoie son identifiant. */
+function deliver(to: string, subject: string, text: string | null, input: Record<string, unknown> = {}) {
+  const id = randomUUID();
+  store.set(id, {
+    id, from: "TLScontact <no-reply@tlscontact.com>", to: [to], cc: [], received_for: [], subject, text, html: null,
+    message_id: `<${id}@tls>`, created_at: new Date().toISOString(), authentication: { spf: "pass", dkim: "pass", dmarc: "pass" }, ...input,
+  });
+  return id;
+}
+
+function signed(body: string, { secret = SECRET, at = Math.floor(Date.now() / 1000) } = {}) {
+  const signature = createHmac("sha256", Buffer.from(secret.slice(6), "base64")).update(`msg_1.${at}.${body}`).digest("base64");
+  return new Request("https://site.test/api/emails/reception", { method: "POST", body, headers: { "svix-id": "msg_1", "svix-timestamp": String(at), "svix-signature": `v1,${signature}` } });
+}
+const notice = (id: string) => JSON.stringify({ type: "email.received", data: { email_id: id } });
+
+beforeAll(async () => {
+  vi.stubEnv("RESEND_API_KEY", "re_test_0123456789");
+  vi.stubEnv("RESEND_WEBHOOK_SECRET", SECRET);
+  vi.stubGlobal("fetch", async (url: string) => {
+    calls.push(url);
+    if (down) return new Response("", { status: 500 });
+    const { pathname } = new URL(url);
+    if (pathname === "/domains") return Response.json({ data: domain ? [domain] : [] });
+    if (pathname === "/emails/receiving") return Response.json({ has_more: false, data: [...store.keys()].map((id) => ({ id })) });
+    const mail = store.get(pathname.split("/").at(-1)!);
+    return mail ? Response.json(mail) : new Response("", { status: 404 });
+  });
+  admin = await makeAdmin();
+  a = await makeAgency("alpha");
+  b = await makeAgency("beta");
+  client = await makeClient(a.viewer, "Mohamed Ben Salah", { reference: "TUNA0001" });
+  address = await createClientAddress(a.viewer, client);
+});
+
+beforeEach(() => { calls.length = 0; down = false; });
+
+describe("adresse d'un client", () => {
+  it("est lisible, tirée au hasard, unique et réservée à son agence", async () => {
+    expect(address).toMatch(/^mohamed\.[a-z2-9]{8}@mail\.rdvvisa\.app$/);
+    await expect(createClientAddress(a.viewer, client)).rejects.toThrow("déjà son adresse");
+    await expect(createClientAddress(b.viewer, client)).rejects.toThrow("introuvable");
+    expect(await getClientAddress(b.viewer, client)).toBeUndefined();
+    expect(await createClientAddress(a.viewer, await makeClient(a.viewer, "محمد علي"))).toMatch(/^client\./);
+  });
+
+  it("ne se mélange pas aux boîtes partagées", async () => {
+    expect((await listMailboxes()).map((box) => box.address)).not.toContain(address);
+    expect((await mailboxOptions(a.viewer)).map((box) => box.address)).toEqual([a.address]);
+  });
+});
+
+describe("réception par Resend", () => {
+  it("vérifie la signature avec l'exemple officiel de Svix, et refuse le reste", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1614265330_000);
+    const body = '{"test": 2432232314}';
+    const headers = (signature: string) => new Headers({ "svix-id": "msg_p5jXN8AQM9LWM0D4loKWxJek", "svix-timestamp": "1614265330", "svix-signature": signature });
+    const official = "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=";
+    const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
+    expect(isSignedByResend(headers(`v1,AAAA ${official}`), body, secret)).toBe(true);
+    expect(isSignedByResend(headers(official), `${body} `, secret)).toBe(false);
+    expect(isSignedByResend(new Headers(), body, secret)).toBe(false);
+    now.mockReturnValue(1614265330_000 + 301_000);
+    expect(isSignedByResend(headers(official), body, secret)).toBe(false);
+    now.mockRestore();
+  });
+
+  it("n'interroge jamais Resend pour un avis non signé", async () => {
+    const id = deliver(address, "Bonjour", "x");
+    expect((await POST(signed(notice(id), { secret: `whsec_${Buffer.from("autre").toString("base64")}` }))).status).toBe(401);
+    expect(calls).toEqual([]);
+    store.delete(id);
+  });
+
+  it("enregistre le rendez-vous du bon client, même sans nom ni référence", async () => {
+    const id = deliver(address, "Votre rendez-vous", `Rendez-vous : ${written} à 09:00`);
+    expect((await POST(signed(notice(id)))).status).toBe(200);
+    expect((await getClient(a.viewer, client))!.history[0]).toMatchObject({ date: day, time: "09:00" });
+    expect(await takeEmail(id)).toBe("duplicate");
+  });
+
+  it("montre un code dans la fiche, sans alarme", async () => {
+    const before = (await pendingAlarms(admin, createI18n("fr", null))).length;
+    const latest = (await getCounters(a.viewer)).latestEmail;
+    const id = deliver(address, "Activation de votre compte TLScontact", null, { html: '<p>Votre code de vérification :</p><h1>482913</h1><a href="https://tlscontact.com/ok?x=1">Activer</a>' });
+    expect(await takeEmail(id)).toBe("info");
+    const [mail] = await clientEmails(a.viewer, client, 5);
+    expect(mail).toMatchObject({ status: "info", code: "482913" });
+    const full = await getEmail(a.viewer, mail!.id);
+    expect(full!.email.body).toContain("https://tlscontact.com/ok?x=1");
+    expect(full!.owner).toBe("Mohamed Ben Salah");
+    expect(await getEmail(b.viewer, mail!.id)).toBeNull();
+    expect((await pendingAlarms(admin, createI18n("fr", null))).length).toBe(before);
+    expect((await getCounters(a.viewer)).latestEmail).toBeGreaterThan(latest);
+  });
+
+  it("sonne quand un email de rendez-vous n'est pas compris", async () => {
+    expect(await takeEmail(deliver(address, "Votre rendez-vous TLScontact", "Connectez-vous pour voir la date."))).toBe("review");
+    expect((await pendingAlarms(a.viewer, createI18n("fr", null))).some((alarm) => alarm.title.includes("à vérifier"))).toBe(true);
+  });
+
+  it("ne croit ni un faux TLScontact ni un email qui cite un autre dossier", async () => {
+    const other = await makeClient(a.viewer, "Salma Trabelsi", { reference: "TUNA0002" });
+    const text = `Rendez-vous : ${written} à 10:00`;
+    expect(await takeEmail(deliver(address, "Votre rendez-vous TLScontact", text, { authentication: { dmarc: "fail" } }))).toBe("review");
+    const cited = deliver(address, "Votre rendez-vous", `Référence : TUNA0002\n${text}`);
+    expect(await takeEmail(cited)).toBe("review");
+    const [mail] = await clientEmails(a.viewer, client, 1);
+    expect((await getEmail(a.viewer, mail!.id))!.suggestedIds).toEqual([client, other]);
+    expect((await getClient(a.viewer, other))!.history).toEqual([]);
+  });
+
+  it("garde un essai envoyé d'une adresse personnelle, et rien pour une adresse inconnue", async () => {
+    expect(await takeEmail(deliver(address, "essai", "bonjour", { from: "ala@exemple.test" }))).toBe("info");
+    expect(await takeEmail(deliver("inconnu.abcdefgh@mail.rdvvisa.app", "pub", "promo", { from: "pub@exemple.test" }))).toBe("skipped");
+  });
+
+  it("reprend seul les emails dont l'avis s'est perdu, une seule fois", async () => {
+    const id = deliver(address, "Code", "Votre code : 1234");
+    down = true;
+    await expect(POST(signed(notice(id)))).rejects.toThrow();
+    down = false;
+    calls.length = 0;
+    await catchUp();
+    expect(calls.filter((url) => !url.includes("?"))).toEqual([`https://api.resend.com/emails/receiving/${id}`]);
+    await catchUp();
+    expect(calls.filter((url) => !url.includes("?"))).toHaveLength(1);
+  });
+
+  it("dit ce qui manque dans Resend", async () => {
+    await expect(checkReception()).rejects.toThrow("pas encore ajouté");
+    domain = { name: "mail.rdvvisa.app", status: "verified", capabilities: { sending: "enabled", receiving: "disabled" } };
+    await expect(checkReception()).rejects.toThrow("pas activée");
+    domain = { name: "mail.rdvvisa.app", status: "pending", capabilities: { receiving: "enabled" } };
+    await expect(checkReception()).rejects.toThrow("lignes DNS");
+    domain = { ...domain, status: "verified" };
+    await expect(checkReception()).resolves.toBeUndefined();
+  });
+});
+
+describe("emails de compte", () => {
+  it("distingue un code d'un rendez-vous, et préfère alerter en cas de doute", () => {
+    for (const subject of ["Your verification code", "Activez votre compte", "Confirmation de votre adresse e-mail", "Réinitialiser votre mot de passe"]) expect(isAccountEmail(subject), subject).toBe(true);
+    for (const subject of ["Votre rendez-vous est validé", "Appointment confirmation", "TLScontact", "Confirmation", "Validation de votre créneau", "Code de paiement"]) expect(isAccountEmail(subject), subject).toBe(false);
+  });
+
+  it("lit un seul code, jamais une date", () => {
+    expect(findCode("Your code", "Your code is: 48291.")).toBe("48291");
+    expect(findCode("Code", "Code envoyé le 12/02/2027")).toBeNull();
+    expect(findCode("Code", "code 1111, code 2222")).toBeNull();
+  });
+});

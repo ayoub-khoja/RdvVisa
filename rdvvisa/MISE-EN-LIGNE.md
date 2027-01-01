@@ -26,7 +26,7 @@ Faites les étapes dans l'ordre. Ne copiez jamais les clés dans une conversatio
 2. Dans Vercel, ouvrez **Settings** puis **Environment Variables**.
 3. Copiez les trois lignes et collez-les dans le premier champ **Key** : Vercel les répartit seul. Enregistrez.
 
-Gardez ce fichier. Il n'est pas envoyé sur GitHub. Si `APP_SECRET` change, il faut reconnecter la boîte centrale.
+Gardez ce fichier. Il n'est pas envoyé sur GitHub. Si `APP_SECRET` change, il faut reconnecter les boîtes email.
 
 ## 5. Envoyer le code
 
@@ -41,18 +41,46 @@ Si le site affiche « Il reste un réglage à faire », il indique les variables
 2. Avec une sauvegarde : ouvrez « J'ai déjà des données à reprendre » et choisissez le fichier `.rdvvisa`.
    Vous gardez le même email et le même mot de passe. Les agences d'exemple ne sont pas reprises.
    Sans sauvegarde : créez votre compte.
-3. Dans **Réglages**, connectez la boîte centrale, même si elle l'était déjà sur le PC.
+3. Dans **Boîtes email**, connectez vos boîtes, même si elles l'étaient déjà sur le PC.
 
 Ensuite, travaillez seulement en ligne : la version du PC garde sa propre base, séparée.
 
 ## Lecture des emails
 
-- Tant que quelqu'un, vous ou une agence, a le site ouvert : toutes les 2 minutes environ.
-- Site fermé partout : une fois par jour, entre 7 h et 8 h (heure de Tunis). C'est la limite du plan gratuit de Vercel.
-- **Réglages > Lire maintenant** à tout moment.
+- Automatique : toutes les 2 minutes environ, même si personne n'a le site ouvert.
+- **Boîtes email > Lire maintenant** à tout moment.
 
 Aucun email n'est perdu : la lecture reprend où elle s'était arrêtée.
 
-Avec un plan Vercel Pro, changez `"0 6 * * *"` en `"*/2 * * * *"` dans `vercel.json` pour lire toutes les 2 minutes, même site fermé.
-C'est nécessaire pour être prévenu à temps d'un rendez-vous à payer en 2 heures quand personne n'a le site ouvert.
-Sur le plan gratuit, cette modification ferait échouer la publication.
+Cette fréquence demande un plan **Vercel Pro**. Le plan gratuit accepte une seule lecture programmée par jour et refuserait la
+publication : il faudrait remettre `"0 6 * * *"` dans `vercel.json`, et un rendez-vous à payer en 2 heures pourrait être signalé trop tard.
+
+## Connecter les boîtes Gmail actuelles
+
+RdvVisa lit directement chaque boîte, sans transfert et sans rien y modifier. Commencez par une seule.
+
+1. Connectez-vous au compte Google de la boîte et activez la **validation en deux étapes**.
+2. Ouvrez **myaccount.google.com/apppasswords** et créez un mot de passe d'application nommé `RdvVisa`.
+3. Dans RdvVisa, **Boîtes email**, **Connecter** : collez les 16 lettres. Elles sont enregistrées chiffrées.
+
+Changer le mot de passe du compte Google annule celui de l'application. RdvVisa prévient quand une boîte ne répond plus :
+**Reconnecter** avec un nouveau mot de passe d'application, et la lecture reprend où elle s'était arrêtée.
+Outlook et Hotmail n'acceptent plus cette connexion : transférez leurs emails vers l'adresse RdvVisa du client.
+
+## Une adresse email par client (Resend)
+
+Chaque client peut avoir une adresse comme `mohamed.k7x4qp2m@mail.rdvvisa.app`. Resend reçoit ses emails et prévient le site aussitôt.
+
+1. Sur **resend.com**, créez un compte gratuit. Dans **Domains**, **Add Domain** : `mail.rdvvisa.app`, région **Ireland**.
+2. Ouvrez ce domaine et activez **Receiving**. Resend affiche les lignes DNS à ajouter, dont une de type **MX**.
+3. Dans Vercel, équipe Pro : **Domains**, `rdvvisa.app`, **DNS Records**. Ajoutez chaque ligne de Resend, avec le même type, la même valeur et la même
+   priorité. Le nom s'écrit sans `.rdvvisa.app` : `mail` et non `mail.rdvvisa.app`. Ne modifiez aucune ligne existante.
+4. Dans Resend, cliquez sur **Verify DNS Records** et attendez **Verified**.
+5. Dans Resend, **API Keys**, **Create API Key** avec **Full access** : une clé d'envoi seul ne peut pas lire les emails reçus.
+   Collez-la directement dans Vercel, **Environment Variables**, sous le nom `RESEND_API_KEY`.
+6. Dans Resend, **Webhooks**, **Add Webhook** : adresse `https://www.rdvvisa.app/api/emails/reception`, événement **email.received**.
+   Copiez son **Signing Secret** (`whsec_…`) dans Vercel sous le nom `RESEND_WEBHOOK_SECRET`.
+7. Dans Vercel, **Deployments**, dernier déploiement, **Redeploy**. Puis dans RdvVisa, **Réglages > Vérifier la réception**.
+
+Le plan gratuit accepte 100 emails par jour et 3 000 par mois, emails reçus compris. Resend ne garde un email que 30 jours, RdvVisa le garde.
+Si le site est en panne, Resend réessaie pendant plus d'une journée, et le site reprend aussi seul les emails des 3 derniers jours.

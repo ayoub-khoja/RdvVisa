@@ -13,6 +13,7 @@ export async function TodoList({ counters, unresolved }: { counters: Counters; u
     { value: counters.requests, label: counters.requests > 1 ? t("agences à valider") : t("agence à valider"), href: "/agences" },
     { value: counters.toConfirm, label: t("rendez-vous à confirmer"), href: "/rendez-vous" },
     { value: counters.emails, label: t("emails à vérifier"), href: "/emails" },
+    { value: counters.silentBoxes, label: t("boîtes email à reconnecter"), href: "/boites" },
     { value: unresolved, label: t("rendez-vous passés sans résultat"), href: "/rendez-vous?vue=past" },
     { value: counters.tickets, label: t("tickets qui attendent votre réponse"), href: "/tickets" },
   ].filter((item) => item.value > 0);

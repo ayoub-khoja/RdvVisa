@@ -96,6 +96,19 @@ export const clients = sqliteTable("clients", {
   index("clients_mailbox_idx").on(t.mailboxId),
 ]);
 
+/** Adresse créée par RdvVisa pour un seul client. C'est une boîte comme une autre, dont le client est toujours connu. */
+export const clientAddresses = sqliteTable("client_addresses", {
+  mailboxId: integer("mailbox_id").primaryKey().references(() => mailboxes.id, { onDelete: "cascade" }),
+  clientId: integer("client_id").notNull().unique().references(() => clients.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+});
+
+/** Emails déjà pris chez Resend, même ceux qui ne sont pas gardés : aucun n'est téléchargé deux fois. */
+export const receivedEmails = sqliteTable("received_emails", {
+  id: text("id").primaryKey(),
+  takenAt: timestamp("taken_at").notNull(),
+});
+
 export const emails = sqliteTable("emails", {
   id: id(),
   messageId: text("message_id").notNull().unique(),
@@ -187,18 +200,20 @@ export const ticketMessages = sqliteTable("ticket_messages", {
   createdAt: createdAt(),
 }, (t) => [index("ticket_messages_ticket_idx").on(t.ticketId)]);
 
-/** Une seule ligne (id = 1) : la boîte centrale qui reçoit tous les transferts. */
-export const mailSettings = sqliteTable("mail_settings", {
-  id: integer("id").primaryKey(),
+/** Connexion directe à une boîte, en lecture seule. Le mot de passe d'application est chiffré. */
+export const mailboxAccess = sqliteTable("mailbox_access", {
+  mailboxId: integer("mailbox_id").primaryKey().references(() => mailboxes.id, { onDelete: "cascade" }),
   host: text("host").notNull(),
   port: integer("port").notNull(),
-  secure: integer("secure", { mode: "boolean" }).notNull().default(true),
-  username: text("username").notNull(),
   passwordEncrypted: text("password_encrypted").notNull(),
-  uidValidity: text("uid_validity"),
-  lastUid: integer("last_uid").notNull().default(0),
-  lastSyncAt: timestamp("last_sync_at"),
+  /** Dernier message lu dans chaque dossier : { dossier: [uidValidity, uid] }. */
+  positions: text("positions", { mode: "json" }).$type<Record<string, [validity: string, uid: number]>>().notNull(),
+  lastReadAt: timestamp("last_read_at"),
   lastError: text("last_error"),
+  /** Mot de passe refusé : réessayer n'y changera rien. */
+  refused: integer("refused", { mode: "boolean" }).notNull().default(false),
+  failedSince: timestamp("failed_since"),
+  nextReadAt: timestamp("next_read_at").notNull(),
   /** Une seule lecture à la fois, même quand plusieurs serveurs répondent. */
   lockedUntil: timestamp("locked_until"),
 });

@@ -17,6 +17,15 @@ export function missingSettings() {
   return Object.entries(REQUIRED).filter(([name, length]) => (process.env[name]?.trim().length ?? 0) < length).map(([name]) => name);
 }
 
+/** Réception directe des emails. Facultative : sans ces deux clés, le reste du site fonctionne. */
+const RECEPTION = { RESEND_API_KEY: 10, RESEND_WEBHOOK_SECRET: 10 } as const;
+
+export const optionalEnv = (name: keyof typeof RECEPTION) => {
+  const value = process.env[name]?.trim();
+  return value && value.length >= RECEPTION[name] ? value : null;
+};
+export const missingReception = () => (Object.keys(RECEPTION) as (keyof typeof RECEPTION)[]).filter((name) => !optionalEnv(name));
+
 export function requiredEnv(name: keyof typeof REQUIRED) {
   const value = process.env[name]?.trim();
   if (!value || value.length < REQUIRED[name]) throw new Error(`Variable d'environnement manquante ou trop courte : ${name}`);

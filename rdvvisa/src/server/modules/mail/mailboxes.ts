@@ -1,9 +1,12 @@
 import "server-only";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
-import { agencies, clients, emails, mailboxes } from "@/server/db/schema";
+import { agencies, clientAddresses, clients, emails, mailboxAccess, mailboxes } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
+
+// L'adresse créée pour un client se voit dans sa fiche, pas parmi les boîtes partagées.
+const isShared = isNull(clientAddresses.mailboxId);
 
 export function listMailboxes() {
   const db = getDb();
@@ -11,16 +14,19 @@ export function listMailboxes() {
   return db.select({
     id: mailboxes.id, address: mailboxes.address, lastEmailAt: mailboxes.lastEmailAt, agencyId: mailboxes.agencyId,
     agency: agencies.name, clients: perMailbox.value,
+    connected: mailboxAccess.mailboxId, lastReadAt: mailboxAccess.lastReadAt, lastError: mailboxAccess.lastError,
   }).from(mailboxes)
     .innerJoin(agencies, eq(agencies.id, mailboxes.agencyId))
     .leftJoin(perMailbox, eq(perMailbox.mailboxId, mailboxes.id))
-    .orderBy(agencies.name, mailboxes.address).all();
+    .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, mailboxes.id)).leftJoin(mailboxAccess, eq(mailboxAccess.mailboxId, mailboxes.id)).where(isShared)
+    // Les boîtes en panne d'abord : ce sont les seules qui demandent une action.
+    .orderBy(desc(isNotNull(mailboxAccess.failedSince)), agencies.name, mailboxes.address).all();
 }
 
 export function mailboxOptions(viewer: Viewer, agencyId?: number) {
   return getDb().select({ id: mailboxes.id, address: mailboxes.address, agencyId: mailboxes.agencyId })
-    .from(mailboxes)
-    .where(and(scopeTo(viewer, mailboxes.agencyId), agencyId ? eq(mailboxes.agencyId, agencyId) : undefined))
+    .from(mailboxes).leftJoin(clientAddresses, eq(clientAddresses.mailboxId, mailboxes.id))
+    .where(and(isShared, scopeTo(viewer, mailboxes.agencyId), agencyId ? eq(mailboxes.agencyId, agencyId) : undefined))
     .orderBy(mailboxes.address).all();
 }
 
@@ -37,6 +43,7 @@ export async function deleteMailbox(id: number) {
     const used = await tx.select({ id: clients.id }).from(clients).where(eq(clients.mailboxId, id)).get()
       ?? await tx.select({ id: emails.id }).from(emails).where(eq(emails.mailboxId, id)).get();
     if (used) throw new UserError("Cette boîte a déjà des clients ou des emails : elle ne peut pas être supprimée.");
+    await tx.delete(mailboxAccess).where(eq(mailboxAccess.mailboxId, id)).run();
     await tx.delete(mailboxes).where(eq(mailboxes.id, id)).run();
   });
 }

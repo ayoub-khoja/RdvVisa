@@ -11,7 +11,7 @@ import type { Message } from "@/i18n/translate";
 import type { Viewer } from "@/server/auth/viewer";
 import type { Counters } from "@/server/modules/dashboard/service";
 
-type Item = { href: string; label: Message; shortLabel?: Message; icon: LucideIcon; counter?: "toConfirm" | "emails" | "tickets" | "requests" };
+type Item = { href: string; label: Message; shortLabel?: Message; icon: LucideIcon; counter?: "toConfirm" | "emails" | "tickets" | "requests" | "silentBoxes" };
 
 const HOME: Item = { href: "/tableau-de-bord", label: "Tableau de bord", shortLabel: "Accueil", icon: LayoutDashboard };
 const APPOINTMENTS: Item = { href: "/rendez-vous", label: "Rendez-vous", icon: CalendarDays, counter: "toConfirm" };
@@ -22,7 +22,7 @@ const TICKETS: Item = { href: "/tickets", label: "Tickets", icon: MessageSquare,
 const SETTINGS: Item = { href: "/reglages", label: "Réglages", icon: Settings };
 
 const AGENCIES: Item = { href: "/agences", label: "Agences", icon: Building2, counter: "requests" };
-const MAILBOXES: Item = { href: "/boites", label: "Boîtes email", icon: Mailbox };
+const MAILBOXES: Item = { href: "/boites", label: "Boîtes email", icon: Mailbox, counter: "silentBoxes" };
 
 type Role = Viewer["role"];
 

@@ -1,12 +1,11 @@
 import { gzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/server/db";
-import { agencies, clients, mailSettings, sessions, users } from "@/server/db/schema";
+import { agencies, clients, sessions, users } from "@/server/db/schema";
 import { guardAttempts } from "@/server/auth/throttle";
 import { missingSettings } from "@/server/env";
 import { createBackup, restoreBackup } from "@/server/modules/backup/service";
 import { loadDemo } from "@/server/modules/demo/service";
-import { syncMail } from "@/server/modules/mail/sync";
 import { sameSecret } from "@/server/secrets";
 import { makeAdmin, makeAgency, makeClient } from "./helpers";
 
@@ -78,12 +77,5 @@ describe("protection", () => {
     vi.stubEnv("SETUP_CODE", "court");
     expect(missingSettings()).toEqual(["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "APP_SECRET", "SETUP_CODE", "CRON_SECRET"]);
     vi.unstubAllEnvs();
-  });
-
-  it("ne lance pas deux lectures de la boîte en même temps", async () => {
-    await getDb().insert(mailSettings).values({
-      id: 1, host: "127.0.0.1", port: 1, secure: false, username: "x@exemple.test", passwordEncrypted: "x", lockedUntil: new Date(Date.now() + 60_000),
-    }).run();
-    expect(await syncMail()).toBeNull();
   });
 });

@@ -106,6 +106,22 @@ function findReference(original: string) {
   return null;
 }
 
+const ACCOUNT = /\b(code|otp|verification|verify|activ\w*|(?:confirm|valid)\w* (?:(?:de|your|votre|of) |l')*(?:e-?mail|adresse|compte|account)|mot de passe|password|bienvenue|welcome)\b/;
+const MAYBE_SLOT = /(creneau|slot|attribu|assign|paiement|payment|payer|liste d'attente|waiting list)/;
+
+/** Email de compte (code, activation) et non de rendez-vous. Au moindre doute, la réponse est non : un rendez-vous ne doit pas passer inaperçu. */
+export function isAccountEmail(subject: string) {
+  const text = fold(subject);
+  return ACCOUNT.test(text) && !LABEL.test(text) && !MAYBE_SLOT.test(text);
+}
+
+/** Code à recopier sur TLScontact, s'il y en a un seul. */
+export function findCode(subject: string, body: string) {
+  const text = fold(`${subject}\n${body}`);
+  const codes = new Set([...text.matchAll(/\b(?:code|otp)\b[^\d]{0,80}(?<![\d/.-])(\d{4,8})(?![\d/.-]\d|\d)/g)].map((match) => match[1]!));
+  return codes.size === 1 ? [...codes][0]! : null;
+}
+
 export function parseEmail(subject: string, body: string, receivedOn: string): ParsedEmail {
   const original = withoutForwardHeaders(`${subject}\n${body}`);
   const text = fold(original);

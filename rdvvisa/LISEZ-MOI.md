@@ -33,12 +33,12 @@ L'ancien dossier n'est pas modifié. Supprimez-le seulement après avoir vérifi
 2. **Boîtes email** : collez les adresses de chaque agence, une par ligne.
 3. **Clients** : « Importer une liste », une ligne par client :
    `Nom complet ; Référence ; Téléphone ; Boîte email ; Date d'inscription`
-4. **Réglages > Boîte centrale** : connectez la boîte unique qui reçoit les transferts.
-   Dans chacune des autres boîtes, créez un transfert automatique des emails TLScontact vers elle.
+4. **Boîtes email > Connecter** : connectez chaque boîte déjà utilisée sur TLScontact (étapes dans **MISE-EN-LIGNE.md**).
+   Pour un nouveau client, créez plutôt son adresse RdvVisa dans sa fiche.
 
 ## Comment un email devient un rendez-vous
 
-1. La boîte d'origine est lue dans les en-têtes ; elle donne l'agence.
+1. La boîte ou l'adresse qui a reçu l'email donne l'agence.
 2. RdvVisa cherche la date, l'heure, le centre et la référence.
 3. Le client est reconnu par sa référence, sinon par son nom complet.
 4. Au moindre doute, l'email va dans **À vérifier** et rien n'est enregistré sans vous.
@@ -68,10 +68,10 @@ réseau local, sans chiffrement : à réserver à un réseau de confiance. Pour 
 
 ## Données
 
-En local, tout est dans le dossier `data` : la base `rdvvisa.db` et la clé `secret.key`, qui déchiffre le mot de passe de la
-boîte centrale. **Réglages > Télécharger une sauvegarde** crée un fichier `.rdvvisa` avec toutes les
-données, à reprendre sur la page d'installation d'un autre RdvVisa vide. Il ne contient pas la connexion à la boîte
-centrale : reconnectez-la. Ne partagez jamais ce fichier ni ce dossier.
+En local, tout est dans le dossier `data` : la base `rdvvisa.db` et la clé `secret.key`, qui déchiffre les mots de passe des
+boîtes email. **Réglages > Télécharger une sauvegarde** crée un fichier `.rdvvisa` avec toutes les
+données, à reprendre sur la page d'installation d'un autre RdvVisa vide. Il ne contient pas les mots de passe des
+boîtes : reconnectez-les. Ne partagez jamais ce fichier ni ce dossier.
 
 La version locale et la version en ligne sont deux bases séparées : après la mise en ligne, travaillez seulement en ligne.
 

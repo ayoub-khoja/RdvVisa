@@ -84,6 +84,8 @@ export const DEMO_REMOVAL = [
   `DELETE FROM ticket_messages WHERE ticket_id IN (SELECT id FROM tickets WHERE agency_id IN ${DEMO})`,
   `DELETE FROM payments WHERE charge_id IN (SELECT id FROM charges WHERE agency_id IN ${DEMO})`,
   `DELETE FROM appointments WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
+  `DELETE FROM mailbox_access WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
+  `DELETE FROM client_addresses WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM emails WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
   `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE agency_id IN ${DEMO})`,
   ...["tickets", "charges", "clients", "mailboxes", "users", "agency_logos"].map((table) => `DELETE FROM ${table} WHERE agency_id IN ${DEMO}`),

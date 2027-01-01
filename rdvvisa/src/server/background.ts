@@ -1,10 +1,14 @@
 import "server-only";
 import { dispatchAlerts } from "@/server/modules/push/alerts";
-import { INTERVAL_MS, syncMailIfDue } from "@/server/modules/mail/sync";
+import { catchUp } from "@/server/modules/mail/reception";
+import { INTERVAL_MS, readDueMailboxes } from "@/server/modules/mail/direct";
 
 /** Travail qui avance sans personne : lire les emails, puis prévenir. Une panne de l'un n'arrête pas l'autre. */
-export async function runBackgroundTasks() {
-  await syncMailIfDue().catch((error: unknown) => console.error("[mail]", error));
+export async function runBackgroundTasks({ catchUpReception = false } = {}) {
+  await Promise.all([
+    readDueMailboxes().catch((error: unknown) => console.error("[mail]", error)),
+    catchUpReception && catchUp().catch((error: unknown) => console.error("[réception]", error)),
+  ]);
   await dispatchAlerts().catch((error: unknown) => console.error("[notifications]", error));
 }
 

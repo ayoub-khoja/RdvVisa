@@ -1,5 +1,7 @@
 export const APP_NAME = "RdvVisa";
 export const SITE_URL = "https://www.rdvvisa.app";
+/** Sous-domaine des adresses données aux clients. Ses emails arrivent par Resend. */
+export const CLIENT_MAIL_DOMAIN = "mail.rdvvisa.app";
 
 /** Coordonnées affichées sur la page d'accueil publique. */
 export const CONTACT = { phone: "+216 99 957 980", whatsapp: "21699957980", email: "ramez.it.solutions@gmail.com" } as const;
@@ -48,6 +50,7 @@ export const TICKET_PRIORITY = {
 export const EMAIL_STATUS = {
   review: { label: "À vérifier", tone: "warning" },
   processed: { label: "Traité", tone: "success" },
+  info: { label: "Information", tone: "info" },
   ignored: { label: "Ignoré", tone: "muted" },
 } as const;
 
