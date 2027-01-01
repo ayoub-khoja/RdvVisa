@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { parseEmail } from "@/server/modules/mail/parser";
+
+const read = (body: string, subject = "TLScontact") => parseEmail(subject, body, "2027-01-02");
+
+describe("lecture d'un email de rendez-vous", () => {
+  it.each([
+    ["Votre rendez-vous est fixé au lundi 1er février 2027 à 9h30.", "2027-02-01", "09:30"],
+    ["Date du rendez-vous : 15/02/2027\nHeure : 14:00", "2027-02-15", "14:00"],
+    ["Your appointment is on February 3rd, 2027 at 2:15 pm", "2027-02-03", "14:15"],
+    ["Appointment: 2027-03-09 08:45", "2027-03-09", "08:45"],
+    ["Rendez-vous le 12 août 2027 à 10h", "2027-08-12", "10:00"],
+  ])("reconnaît « %s »", (body, date, time) => {
+    expect(read(body)).toMatchObject({ date, time, issue: null });
+  });
+
+  it("ignore naissance, expiration du passeport et date limite", () => {
+    const body = "Né le 04/05/1990. Passeport valable jusqu'au 10/01/2031.\nConfirmez avant le 05/01/2027.\nRendez-vous : 20/01/2027 à 11:00";
+    expect(read(body)).toMatchObject({ date: "2027-01-20", time: "11:00", issue: null });
+  });
+
+  it("ignore les en-têtes d'un transfert mais garde « Date : » dans le message", () => {
+    const body = "De : TLScontact\nEnvoyé : 05/01/2027 08:00\nÀ : moi\nObjet : Rendez-vous\n\nVotre rendez-vous\nDate : 21/01/2027\nHeure : 09:00";
+    expect(read(body)).toMatchObject({ date: "2027-01-21", time: "09:00" });
+  });
+
+  it("ne devine pas entre deux dates, ni sans date", () => {
+    expect(read("Rendez-vous le 10/02/2027 ou rendez-vous le 11/02/2027")).toMatchObject({ date: null, issue: "ambiguous_date" });
+    expect(read("Vous êtes inscrit sur la liste d'attente.")).toMatchObject({ date: null, issue: "no_date" });
+  });
+
+  it("refuse une date impossible ou passée", () => {
+    expect(read("Rendez-vous le 31/02/2027").issue).toBe("no_date");
+    expect(read("Rendez-vous le 01/01/2027").issue).toBe("no_date");
+  });
+
+  it("distingue une annulation du simple mode d'emploi pour annuler", () => {
+    expect(read("Votre rendez-vous du 10/02/2027 a été annulé.").issue).toBe("cancellation");
+    expect(read("Rendez-vous le 10/02/2027. Pour annuler votre rendez-vous, connectez-vous.").issue).toBeNull();
+  });
+
+  it("lit la référence et le centre", () => {
+    expect(read("Référence du dossier : TUN-2027/88\nCentre de dépôt : Tunis Lac\nRDV 10/02/2027")).toMatchObject({ reference: "TUN-2027/88", center: "Tunis Lac" });
+  });
+});

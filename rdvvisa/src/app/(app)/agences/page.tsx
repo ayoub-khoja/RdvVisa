@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AgencyForm } from "@/components/forms/agency-form";
+import { Badge } from "@/components/ui/badge";
+import { Modal } from "@/components/ui/modal";
+import { PageHeader, Panel, Table } from "@/components/ui/page";
+import { formatMoney } from "@/lib/money";
+import { requireAdmin } from "@/server/auth/session";
+import { listAgencies } from "@/server/modules/agencies/service";
+
+export const metadata: Metadata = { title: "Agences" };
+
+export default async function AgenciesPage() {
+  await requireAdmin();
+  return (
+    <>
+      <PageHeader title="Agences" description="Chaque agence voit seulement ses propres clients, rendez-vous, paiements et tickets.">
+        <Modal trigger="Créer une agence" title="Créer une agence"><AgencyForm /></Modal>
+      </PageHeader>
+      <Panel flush>
+        <Table head={["Agence", "Clients", "Boîtes email", "À confirmer", "Abonnement", "État"]}>
+          {listAgencies().map(({ agency, clients, mailboxes, toConfirm }) => (
+            <tr key={agency.id}>
+              <td className="min-w-48"><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></td>
+              <td>{clients}</td><td>{mailboxes}</td><td>{toConfirm}</td>
+              <td className="whitespace-nowrap">{agency.monthlyFee ? `${formatMoney(agency.monthlyFee)} / mois` : "-"}</td>
+              <td>{agency.isInternal ? <Badge label="Interne" tone="neutral" /> : <Badge label={agency.active ? "Active" : "Suspendue"} tone={agency.active ? "success" : "danger"} />}</td>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
+    </>
+  );
+}

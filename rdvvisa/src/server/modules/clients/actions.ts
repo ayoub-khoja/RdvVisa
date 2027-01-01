@@ -1,0 +1,67 @@
+"use server";
+
+import { z } from "zod";
+import { isValidIsoDate } from "@/lib/dates";
+import { protectedAction } from "@/server/action";
+import { UserError } from "@/server/errors";
+import { idField, optionalDate, optionalId, optionalText, requiredText } from "@/server/fields";
+import { createClient, importClients, setClientClosed, updateClient } from "./service";
+
+const clientFields = {
+  fullName: requiredText("Nom complet"),
+  phone: optionalText(60),
+  reference: optionalText(60),
+  visaType: optionalText(100),
+  waitlistedOn: optionalDate,
+  mailboxId: optionalId,
+  notes: optionalText(4000),
+};
+
+export const createClientAction = protectedAction(
+  "user",
+  z.object({ ...clientFields, agencyId: optionalId }),
+  (viewer, { agencyId, ...input }) => {
+    createClient(viewer, agencyId, input);
+    return { message: `${input.fullName} est ajouté.` };
+  },
+);
+
+export const updateClientAction = protectedAction(
+  "user",
+  z.object({ ...clientFields, id: idField }),
+  (viewer, { id, ...input }) => {
+    updateClient(viewer, id, input);
+    return { message: "Fiche client enregistrée." };
+  },
+);
+
+export const closeClientAction = protectedAction(
+  "user",
+  z.object({ id: idField, closed: z.enum(["true", "false"]) }),
+  (viewer, { id, closed }) => {
+    setClientClosed(viewer, id, closed === "true");
+    return { message: closed === "true" ? "Dossier fermé." : "Dossier rouvert." };
+  },
+);
+
+/** Accepte 2027-01-31 et 31/01/2027. */
+function toIso(date: string, line: number) {
+  const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date);
+  const iso = french ? `${french[3]}-${french[2]!.padStart(2, "0")}-${french[1]!.padStart(2, "0")}` : date;
+  if (iso && !isValidIsoDate(iso)) throw new UserError(`Ligne ${line} : la date « ${date} » n'est pas valide.`);
+  return iso;
+}
+
+export const importClientsAction = protectedAction(
+  "user",
+  z.object({ agencyId: optionalId, lines: requiredText("Liste", 200_000) }),
+  (viewer, { agencyId, lines }) => {
+    const rows = lines.split(/\r?\n/).filter((line) => line.trim())
+      .map((line) => line.split(/[;\t]/).map((cell) => cell.trim()))
+      .map(([name = "", reference = "", phone = "", mailbox = "", date = ""], index) =>
+        [name, reference, phone, mailbox, toIso(date, index + 1)]);
+    if (rows.length > 2000) throw new UserError("2000 clients au maximum par import.");
+    const { created, skipped } = importClients(viewer, agencyId, rows);
+    return { message: `${created} client(s) ajouté(s)${skipped ? `, ${skipped} déjà présent(s)` : ""}.` };
+  },
+);

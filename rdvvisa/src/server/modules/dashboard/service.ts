@@ -1,0 +1,43 @@
+import "server-only";
+import { and, asc, count, eq, inArray, lt, lte, ne, sql } from "drizzle-orm";
+import { WAITLIST_ALERT_DAYS, WAITLIST_DAYS, type ClientStatus } from "@/lib/constants";
+import { addDays, today } from "@/lib/dates";
+import { scopeTo, type Viewer } from "@/server/auth/viewer";
+import { getDb } from "@/server/db";
+import { agencies, appointments, clients, emails, mailboxes, tickets } from "@/server/db/schema";
+
+/** Compteurs du menu et des alertes. Appelé à chaque page : uniquement des index. */
+export function getCounters(viewer: Viewer) {
+  const db = getDb();
+  const toConfirm = db.select({ value: count(), latest: sql<number>`coalesce(max(${appointments.id}), 0)` }).from(appointments)
+    .where(and(eq(appointments.status, "to_confirm"), scopeTo(viewer, appointments.agencyId))).get()!;
+  const review = db.select({ value: count() }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .where(and(eq(emails.status, "review"), scopeTo(viewer, mailboxes.agencyId))).get()!;
+  const waiting = db.select({ value: count() }).from(tickets)
+    .where(and(ne(tickets.status, "closed"), ne(tickets.lastAuthorRole, viewer.role), scopeTo(viewer, tickets.agencyId))).get()!;
+  return { toConfirm: toConfirm.value, latestAppointment: toConfirm.latest, emails: review.value, tickets: waiting.value };
+}
+
+export type Counters = ReturnType<typeof getCounters>;
+
+export function clientCounts(viewer: Viewer) {
+  const rows = getDb().select({ status: clients.status, value: count() }).from(clients)
+    .where(scopeTo(viewer, clients.agencyId)).groupBy(clients.status).all();
+  return Object.fromEntries(rows.map((row) => [row.status, row.value])) as Partial<Record<ClientStatus, number>>;
+}
+
+/** Clients encore sans rendez-vous alors que le délai d'attribution se termine ou est dépassé. */
+export function endingWaitlists(viewer: Viewer, limit: number) {
+  const limitDate = addDays(today(), WAITLIST_ALERT_DAYS - WAITLIST_DAYS);
+  return getDb().select({ id: clients.id, fullName: clients.fullName, waitlistedOn: clients.waitlistedOn, agency: agencies.name })
+    .from(clients).innerJoin(agencies, eq(agencies.id, clients.agencyId))
+    .where(and(eq(clients.status, "waiting"), lte(clients.waitlistedOn, limitDate), scopeTo(viewer, clients.agencyId)))
+    .orderBy(asc(clients.waitlistedOn)).limit(limit).all();
+}
+
+/** Rendez-vous dont la date est passée sans résultat noté. */
+export function unresolvedCount(viewer: Viewer) {
+  return getDb().select({ value: count() }).from(appointments)
+    .where(and(inArray(appointments.status, ["to_confirm", "confirmed"]), lt(appointments.date, today()), scopeTo(viewer, appointments.agencyId)))
+    .get()!.value;
+}

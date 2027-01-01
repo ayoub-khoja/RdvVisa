@@ -1,0 +1,170 @@
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  APPOINTMENT_STATUS, CLIENT_STATUS, EMAIL_STATUS, PAYMENT_METHOD, REVIEW_REASON, TICKET_PRIORITY, TICKET_STATUS,
+  keysOf,
+} from "@/lib/constants";
+
+const id = () => integer("id").primaryKey({ autoIncrement: true });
+const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
+const createdAt = () => timestamp("created_at").notNull().default(sql`(unixepoch() * 1000)`);
+
+export const agencies = sqliteTable("agencies", {
+  id: id(),
+  name: text("name").notNull(),
+  contactName: text("contact_name").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  city: text("city").notNull().default(""),
+  monthlyFee: integer("monthly_fee").notNull().default(0),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /** L'agence interne regroupe les clients directs de l'administrateur. */
+  isInternal: integer("is_internal", { mode: "boolean" }).notNull().default(false),
+  isDemo: integer("is_demo", { mode: "boolean" }).notNull().default(false),
+  createdAt: createdAt(),
+});
+
+const agencyId = () =>
+  integer("agency_id").notNull().references(() => agencies.id, { onDelete: "cascade" });
+
+export const users = sqliteTable("users", {
+  id: id(),
+  role: text("role", { enum: ["admin", "agency"] }).notNull(),
+  agencyId: integer("agency_id").references(() => agencies.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  mustChangePassword: integer("must_change_password", { mode: "boolean" }).notNull().default(false),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: createdAt(),
+}, (t) => [index("users_agency_idx").on(t.agencyId)]);
+
+export const sessions = sqliteTable("sessions", {
+  /** Empreinte SHA-256 du jeton : le jeton lui-même n'est jamais stocké. */
+  tokenHash: text("token_hash").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at").notNull(),
+}, (t) => [index("sessions_user_idx").on(t.userId)]);
+
+export const mailboxes = sqliteTable("mailboxes", {
+  id: id(),
+  agencyId: agencyId(),
+  address: text("address").notNull().unique(),
+  lastEmailAt: timestamp("last_email_at"),
+  createdAt: createdAt(),
+}, (t) => [index("mailboxes_agency_idx").on(t.agencyId)]);
+
+export const clients = sqliteTable("clients", {
+  id: id(),
+  agencyId: agencyId(),
+  mailboxId: integer("mailbox_id").references(() => mailboxes.id, { onDelete: "set null" }),
+  fullName: text("full_name").notNull(),
+  phone: text("phone").notNull().default(""),
+  reference: text("reference").notNull().default(""),
+  visaType: text("visa_type").notNull().default(""),
+  /** Date d'inscription sur la liste d'attente TLScontact. */
+  waitlistedOn: text("waitlisted_on"),
+  notes: text("notes").notNull().default(""),
+  status: text("status", { enum: keysOf(CLIENT_STATUS) }).notNull().default("waiting"),
+  /** Nom, référence et téléphone sans accents, pour la recherche. */
+  searchText: text("search_text").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("clients_agency_status_idx").on(t.agencyId, t.status),
+  index("clients_status_waitlist_idx").on(t.status, t.waitlistedOn),
+  index("clients_mailbox_idx").on(t.mailboxId),
+]);
+
+export const emails = sqliteTable("emails", {
+  id: id(),
+  messageId: text("message_id").notNull().unique(),
+  mailboxId: integer("mailbox_id").references(() => mailboxes.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  receivedAt: timestamp("received_at").notNull(),
+  status: text("status", { enum: keysOf(EMAIL_STATUS) }).notNull(),
+  reason: text("reason", { enum: keysOf(REVIEW_REASON) }),
+  foundDate: text("found_date"),
+  foundTime: text("found_time"),
+  foundReference: text("found_reference"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("emails_status_idx").on(t.status, t.receivedAt),
+  index("emails_mailbox_idx").on(t.mailboxId, t.status),
+]);
+
+export const appointments = sqliteTable("appointments", {
+  id: id(),
+  agencyId: agencyId(),
+  clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  emailId: integer("email_id").references(() => emails.id, { onDelete: "set null" }),
+  date: text("date").notNull(),
+  time: text("time").notNull().default(""),
+  center: text("center").notNull().default(""),
+  status: text("status", { enum: keysOf(APPOINTMENT_STATUS) }).notNull().default("to_confirm"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("appointments_agency_date_idx").on(t.agencyId, t.date),
+  index("appointments_status_date_idx").on(t.status, t.date),
+  index("appointments_date_idx").on(t.date),
+  index("appointments_client_idx").on(t.clientId),
+]);
+
+export const charges = sqliteTable("charges", {
+  id: id(),
+  agencyId: agencyId(),
+  label: text("label").notNull(),
+  amount: integer("amount").notNull(),
+  dueDate: text("due_date").notNull(),
+  /** « AAAA-MM » pour un abonnement mensuel : empêche de le créer deux fois. */
+  period: text("period"),
+  cancelled: integer("cancelled", { mode: "boolean" }).notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [
+  index("charges_agency_due_idx").on(t.agencyId, t.dueDate),
+  uniqueIndex("charges_agency_period_idx").on(t.agencyId, t.period),
+]);
+
+export const payments = sqliteTable("payments", {
+  id: id(),
+  chargeId: integer("charge_id").notNull().references(() => charges.id, { onDelete: "cascade" }),
+  amount: integer("amount").notNull(),
+  method: text("method", { enum: keysOf(PAYMENT_METHOD) }).notNull(),
+  paidOn: text("paid_on").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("payments_charge_idx").on(t.chargeId), index("payments_paid_on_idx").on(t.paidOn)]);
+
+export const tickets = sqliteTable("tickets", {
+  id: id(),
+  agencyId: agencyId(),
+  subject: text("subject").notNull(),
+  priority: text("priority", { enum: keysOf(TICKET_PRIORITY) }).notNull().default("normal"),
+  status: text("status", { enum: keysOf(TICKET_STATUS) }).notNull().default("open"),
+  lastAuthorRole: text("last_author_role", { enum: ["admin", "agency"] }).notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("tickets_agency_idx").on(t.agencyId, t.status), index("tickets_status_idx").on(t.status, t.updatedAt)]);
+
+export const ticketMessages = sqliteTable("ticket_messages", {
+  id: id(),
+  ticketId: integer("ticket_id").notNull().references(() => tickets.id, { onDelete: "cascade" }),
+  authorId: integer("author_id").references(() => users.id, { onDelete: "set null" }),
+  authorRole: text("author_role", { enum: ["admin", "agency"] }).notNull(),
+  body: text("body").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("ticket_messages_ticket_idx").on(t.ticketId)]);
+
+/** Une seule ligne (id = 1) : la boîte centrale qui reçoit tous les transferts. */
+export const mailSettings = sqliteTable("mail_settings", {
+  id: integer("id").primaryKey(),
+  host: text("host").notNull(),
+  port: integer("port").notNull(),
+  secure: integer("secure", { mode: "boolean" }).notNull().default(true),
+  username: text("username").notNull(),
+  passwordEncrypted: text("password_encrypted").notNull(),
+  uidValidity: text("uid_validity"),
+  lastUid: integer("last_uid").notNull().default(0),
+  lastSyncAt: timestamp("last_sync_at"),
+  lastError: text("last_error"),
+});

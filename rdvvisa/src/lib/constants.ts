@@ -1,0 +1,82 @@
+export const APP_NAME = "RdvVisa";
+
+/** Délai annoncé par le consulat pour l'attribution après inscription (déc. 2026). */
+export const WAITLIST_DAYS = 60;
+export const WAITLIST_ALERT_DAYS = 10;
+export const PAGE_SIZE = 25;
+
+export const CLIENT_STATUS = {
+  waiting: { label: "En attente", tone: "neutral" },
+  to_confirm: { label: "RDV à confirmer", tone: "warning" },
+  confirmed: { label: "RDV confirmé", tone: "success" },
+  done: { label: "RDV passé", tone: "info" },
+  closed: { label: "Dossier fermé", tone: "muted" },
+} as const;
+
+export const APPOINTMENT_STATUS = {
+  to_confirm: { label: "À confirmer", tone: "warning" },
+  confirmed: { label: "Confirmé", tone: "success" },
+  done: { label: "Effectué", tone: "info" },
+  missed: { label: "Manqué", tone: "danger" },
+  cancelled: { label: "Annulé", tone: "muted" },
+  replaced: { label: "Remplacé", tone: "muted" },
+} as const;
+
+export const CHARGE_STATUS = {
+  paid: { label: "Payé", tone: "success" },
+  partial: { label: "Payé en partie", tone: "info" },
+  due: { label: "À payer", tone: "warning" },
+  late: { label: "En retard", tone: "danger" },
+  cancelled: { label: "Annulé", tone: "muted" },
+} as const;
+
+export const TICKET_STATUS = {
+  open: { label: "Ouvert", tone: "warning" },
+  in_progress: { label: "En cours", tone: "info" },
+  closed: { label: "Résolu", tone: "muted" },
+} as const;
+
+export const TICKET_PRIORITY = {
+  normal: { label: "Normale", tone: "neutral" },
+  urgent: { label: "Urgente", tone: "danger" },
+} as const;
+
+export const EMAIL_STATUS = {
+  review: { label: "À vérifier", tone: "warning" },
+  processed: { label: "Traité", tone: "success" },
+  ignored: { label: "Ignoré", tone: "muted" },
+} as const;
+
+export const PAYMENT_METHOD = {
+  cash: "Espèces",
+  transfer: "Virement",
+  card: "Carte",
+  check: "Chèque",
+  other: "Autre",
+} as const;
+
+export const REVIEW_REASON = {
+  no_date: "Aucune date de rendez-vous trouvée",
+  ambiguous_date: "Plusieurs dates possibles",
+  unknown_client: "Client non reconnu",
+  several_clients: "Plusieurs clients possibles",
+  unknown_mailbox: "Boîte de réception inconnue",
+  cancellation: "L'email semble annoncer une annulation",
+  older_email: "Un rendez-vous plus récent existe déjà",
+  sender: "L'expéditeur n'est pas TLScontact",
+} as const;
+
+export type ClientStatus = keyof typeof CLIENT_STATUS;
+export type AppointmentStatus = keyof typeof APPOINTMENT_STATUS;
+export type ChargeStatus = keyof typeof CHARGE_STATUS;
+export type TicketStatus = keyof typeof TICKET_STATUS;
+export type TicketPriority = keyof typeof TICKET_PRIORITY;
+export type EmailStatus = keyof typeof EMAIL_STATUS;
+export type PaymentMethod = keyof typeof PAYMENT_METHOD;
+export type ReviewReason = keyof typeof REVIEW_REASON;
+export type Tone = "neutral" | "warning" | "success" | "info" | "danger" | "muted";
+
+/** Clés typées d'un dictionnaire, au format attendu par Drizzle et Zod. */
+export function keysOf<K extends string>(record: Record<K, unknown>) {
+  return Object.keys(record) as [K, ...K[]];
+}

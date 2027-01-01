@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Vert passeport, papier neutre, ambre de tampon. */
+  --color-brand-950: #06251f;
+  --color-brand-900: #0a342b;
+  --color-brand-800: #0f463a;
+  --color-brand-700: #14594a;
+  --color-brand-600: #1a6e5b;
+  --color-brand-100: #d7ebe4;
+  --color-brand-50: #edf6f2;
+
+  --color-canvas: #f2f5f3;
+  --color-surface: #ffffff;
+  --color-line: #dbe3df;
+  --color-ink: #10211d;
+  --color-ink-soft: #52635e;
+
+  --color-warning: #8a5300;
+  --color-warning-soft: #fdeecb;
+  --color-success: #17643f;
+  --color-success-soft: #d9f1e2;
+  --color-info: #1f4f8f;
+  --color-info-soft: #dfeafa;
+  --color-danger: #a62b21;
+  --color-danger-soft: #fbe1de;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, [role="button"], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(6 37 31 / 0.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

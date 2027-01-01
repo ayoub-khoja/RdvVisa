@@ -1,0 +1,72 @@
+import "server-only";
+import { and, count, desc, eq } from "drizzle-orm";
+import { PAGE_SIZE, type EmailStatus } from "@/lib/constants";
+import { scopeTo, type Viewer } from "@/server/auth/viewer";
+import { getDb, type DbOrTx } from "@/server/db";
+import { agencies, appointments, clients, emails, mailboxes } from "@/server/db/schema";
+import { UserError } from "@/server/errors";
+import { registerAppointment, type Slot } from "@/server/modules/appointments/service";
+import { getOwnedClient } from "@/server/modules/clients/service";
+import { candidateClients } from "./ingest";
+import { matchClients } from "./matcher";
+import { parseEmail } from "./parser";
+import { toIsoDate } from "@/lib/dates";
+
+// L'agence d'un email est celle de sa boîte. Sans boîte connue, seul l'administrateur le voit.
+const ownedEmail = (db: DbOrTx, viewer: Viewer, id: number) =>
+  db.select({ email: emails, mailbox: mailboxes.address, agencyId: mailboxes.agencyId, agency: agencies.name })
+    .from(emails)
+    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .leftJoin(agencies, eq(agencies.id, mailboxes.agencyId))
+    .where(and(eq(emails.id, id), scopeTo(viewer, mailboxes.agencyId))).get();
+
+export function listEmails(viewer: Viewer, { status, page = 1 }: { status?: EmailStatus; page?: number }) {
+  const db = getDb();
+  const where = and(scopeTo(viewer, mailboxes.agencyId), status ? eq(emails.status, status) : undefined);
+  const rows = db.select({
+    id: emails.id, subject: emails.subject, sender: emails.sender, receivedAt: emails.receivedAt, status: emails.status,
+    reason: emails.reason, foundDate: emails.foundDate, foundTime: emails.foundTime, mailbox: mailboxes.address, agency: agencies.name,
+  }).from(emails)
+    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .leftJoin(agencies, eq(agencies.id, mailboxes.agencyId))
+    .where(where).orderBy(desc(emails.receivedAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE).all();
+  const total = db.select({ value: count() }).from(emails)
+    .leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId)).where(where).get()?.value ?? 0;
+  return { rows, total };
+}
+
+/** Email complet, avec les clients probables recalculés sur les données actuelles. */
+export function getEmail(viewer: Viewer, id: number) {
+  const db = getDb();
+  const row = ownedEmail(db, viewer, id);
+  if (!row) return null;
+  const { email } = row;
+  const linked = db.select({ id: clients.id, fullName: clients.fullName, date: appointments.date, time: appointments.time })
+    .from(appointments).innerJoin(clients, eq(clients.id, appointments.clientId)).where(eq(appointments.emailId, id)).all();
+  const parsed = parseEmail(email.subject, email.body, toIsoDate(email.receivedAt));
+  const suggestions = email.status === "review"
+    ? matchClients(`${email.subject}\n${email.body}`, parsed.reference, email.mailboxId, candidateClients(db, row.agencyId ?? undefined)).clients
+    : [];
+  return { ...row, linked, center: parsed.center, suggestedIds: suggestions.map((client) => client.id) };
+}
+
+export function resolveEmail(viewer: Viewer, id: number, clientIds: number[], slot: Slot) {
+  getDb().transaction((tx) => {
+    const row = ownedEmail(tx, viewer, id);
+    if (!row) throw new UserError("Email introuvable.");
+    if (row.email.status === "processed") throw new UserError("Cet email est déjà traité.");
+    for (const clientId of new Set(clientIds)) {
+      const client = getOwnedClient(tx, viewer, clientId);
+      if (row.agencyId && client.agencyId !== row.agencyId) throw new UserError("Ce client appartient à une autre agence.");
+      if (client.status === "closed") throw new UserError(`Le dossier de ${client.fullName} est fermé.`);
+      registerAppointment(tx, client, slot, { emailId: id });
+    }
+    tx.update(emails).set({ status: "processed", foundDate: slot.date, foundTime: slot.time || null }).where(eq(emails.id, id)).run();
+  });
+}
+
+export function ignoreEmail(viewer: Viewer, id: number) {
+  const row = ownedEmail(getDb(), viewer, id);
+  if (!row || row.email.status !== "review") throw new UserError("Cet email n'est plus à vérifier.");
+  getDb().update(emails).set({ status: "ignored" }).where(eq(emails.id, id)).run();
+}
