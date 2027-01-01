@@ -24,9 +24,10 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
   const isAdmin = viewer.role === "admin";
   const params = await readParams(searchParams);
   const status = params.oneOf("statut", STATUSES) ?? "review";
-  const { rows, total } = listEmails(viewer, { status, page: params.page });
-  const mail = isAdmin ? getMailStatus() : null;
-  const boxes = mailboxOptions(viewer);
+  const { rows, total } = await listEmails(viewer, { status, page: params.page });
+  const counters = await getCounters(viewer);
+  const mail = isAdmin ? await getMailStatus() : null;
+  const boxes = await mailboxOptions(viewer);
 
   return (
     <>
@@ -48,7 +49,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Searc
       )}
       {mail?.lastError && <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-danger">Dernière lecture en échec. {mail.lastError}</p>}
       <div className="mb-4">
-        <Tabs label="Statut" items={STATUSES.map((item) => ({ href: withQuery("/emails", { statut: item }), label: EMAIL_STATUS[item].label, active: item === status, count: item === "review" ? getCounters(viewer).emails : undefined }))} />
+        <Tabs label="Statut" items={STATUSES.map((item) => ({ href: withQuery("/emails", { statut: item }), label: EMAIL_STATUS[item].label, active: item === status, count: item === "review" ? counters.emails : undefined }))} />
       </div>
       <Panel flush>
         {rows.length ? (

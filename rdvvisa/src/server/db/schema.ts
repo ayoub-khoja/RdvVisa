@@ -167,4 +167,13 @@ export const mailSettings = sqliteTable("mail_settings", {
   lastUid: integer("last_uid").notNull().default(0),
   lastSyncAt: timestamp("last_sync_at"),
   lastError: text("last_error"),
+  /** Une seule lecture à la fois, même quand plusieurs serveurs répondent. */
+  lockedUntil: timestamp("locked_until"),
+});
+
+/** Essais de mot de passe ou de code ratés, comptés par clé jusqu'à leur expiration. */
+export const failedAttempts = sqliteTable("failed_attempts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
 });

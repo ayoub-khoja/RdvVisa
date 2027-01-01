@@ -27,9 +27,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const params = await readParams(searchParams);
   const view = params.oneOf("vue", VIEWS) ?? "open";
   const agencyId = isAdmin ? params.integer("agence") : undefined;
-  const { rows, total } = listCharges(viewer, { view, agencyId, page: params.page });
-  const totals = billingTotals(viewer);
-  const agencies = isAdmin ? agencyOptions().filter((agency) => !agency.isInternal) : [];
+  const { rows, total } = await listCharges(viewer, { view, agencyId, page: params.page });
+  const totals = await billingTotals(viewer);
+  const agencies = isAdmin ? (await agencyOptions()).filter((agency) => !agency.isInternal) : [];
   const figures = [
     [isAdmin ? "Reste à encaisser" : "Reste à payer", totals.due], ["Dont en retard", totals.late], [isAdmin ? "Encaissé ce mois" : "Payé ce mois", totals.received],
   ] as const;

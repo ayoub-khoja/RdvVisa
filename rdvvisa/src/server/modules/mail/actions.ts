@@ -13,8 +13,8 @@ import { addMailboxes, deleteMailbox } from "./mailboxes";
 import { ignoreEmail, resolveEmail } from "./service";
 import { removeMailConnection, saveMailConnection, syncMail, type SyncReport } from "./sync";
 
-const describe = (report: SyncReport) =>
-  report.registered + report.review === 0
+const describe = (report: SyncReport | null) =>
+  !report ? "Une lecture est déjà en cours. Réessayez dans une minute." : report.registered + report.review === 0
     ? "Aucun nouvel email TLScontact."
     : `${report.registered} email(s) enregistré(s), ${report.review} à vérifier.`;
 
@@ -32,26 +32,26 @@ export const connectMailAction = protectedAction(
 
 export const syncMailAction = protectedAction("admin", z.object({}), async () => ({ message: describe(await syncMail()) }));
 
-export const disconnectMailAction = protectedAction("admin", z.object({}), () => {
-  removeMailConnection();
+export const disconnectMailAction = protectedAction("admin", z.object({}), async () => {
+  await removeMailConnection();
   return { message: "Boîte centrale déconnectée. Son mot de passe est effacé." };
 });
 
 export const addMailboxesAction = protectedAction(
   "admin",
   z.object({ agencyId: idField, addresses: requiredText("Adresses", 20_000) }),
-  (_viewer, { agencyId, addresses }) => {
+  async (_viewer, { agencyId, addresses }) => {
     const list = [...new Set(addresses.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
     const invalid = list.find((address) => !emailField.safeParse(address).success);
     if (invalid) throw new UserError(`« ${invalid} » n'est pas une adresse email.`);
-    const created = addMailboxes(agencyId, list);
+    const created = await addMailboxes(agencyId, list);
     const existing = list.length - created;
     return { message: `${created} boîte(s) ajoutée(s)${existing ? `, ${existing} déjà enregistrée(s)` : ""}.` };
   },
 );
 
-export const deleteMailboxAction = protectedAction("admin", z.object({ id: idField }), (_viewer, { id }) => {
-  deleteMailbox(id);
+export const deleteMailboxAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
+  await deleteMailbox(id);
   return { message: "Boîte supprimée." };
 });
 
@@ -59,10 +59,10 @@ export const deleteMailboxAction = protectedAction("admin", z.object({ id: idFie
 export const pasteEmailAction = protectedAction(
   "user",
   z.object({ mailboxId: idField, subject: optionalText(500), body: requiredText("Texte de l'email", 50_000) }),
-  (viewer, { mailboxId, subject, body }) => {
-    const box = getDb().select().from(mailboxes).where(eq(mailboxes.id, mailboxId)).get();
+  async (viewer, { mailboxId, subject, body }) => {
+    const box = await getDb().select().from(mailboxes).where(eq(mailboxes.id, mailboxId)).get();
     if (!box || (viewer.role === "agency" && box.agencyId !== viewer.agencyId)) throw new UserError("Boîte introuvable.");
-    const outcome = ingestEmail({
+    const outcome = await ingestEmail({
       messageId: `manuel-${randomUUID()}`, sender: box.address, recipients: [box.address],
       subject: subject || "Email ajouté à la main", body, receivedAt: new Date(),
     });
@@ -76,13 +76,13 @@ export const resolveEmailAction = protectedAction(
     id: idField, "clientIds[]": z.array(idField, "Choisissez au moins un client.").min(1),
     date: dateField, time: timeField, center: optionalText(100),
   }),
-  (viewer, { id, "clientIds[]": clientIds, ...slot }) => {
-    resolveEmail(viewer, id, clientIds, slot);
+  async (viewer, { id, "clientIds[]": clientIds, ...slot }) => {
+    await resolveEmail(viewer, id, clientIds, slot);
     return { message: "Rendez-vous enregistré." };
   },
 );
 
-export const ignoreEmailAction = protectedAction("user", z.object({ id: idField }), (viewer, { id }) => {
-  ignoreEmail(viewer, id);
+export const ignoreEmailAction = protectedAction("user", z.object({ id: idField }), async (viewer, { id }) => {
+  await ignoreEmail(viewer, id);
   return { message: "Email ignoré." };
 });

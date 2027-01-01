@@ -19,7 +19,7 @@ export default async function AgenciesPage() {
       </PageHeader>
       <Panel flush>
         <Table head={["Agence", "Clients", "Boîtes email", "À confirmer", "Abonnement", "État"]}>
-          {listAgencies().map(({ agency, clients, mailboxes, toConfirm }) => (
+          {(await listAgencies()).map(({ agency, clients, mailboxes, toConfirm }) => (
             <tr key={agency.id}>
               <td className="min-w-48"><Link href={`/agences/${agency.id}`} className="font-semibold hover:underline">{agency.name}</Link><span className="block text-sm text-ink-soft">{[agency.contactName, agency.city].filter(Boolean).join(" · ")}</span></td>
               <td>{clients}</td><td>{mailboxes}</td><td>{toConfirm}</td>

@@ -10,9 +10,9 @@ export type AgencyInput = { name: string; contactName: string; phone: string; ci
 const isUniqueViolation = (error: unknown) => String((error as { code?: string; cause?: { code?: string } }).code
   ?? (error as { cause?: { code?: string } }).cause?.code).startsWith("SQLITE_CONSTRAINT");
 
-function uniqueEmail<T>(run: () => T) {
+async function uniqueEmail<T>(run: () => Promise<T>) {
   try {
-    return run();
+    return await run();
   } catch (error) {
     if (isUniqueViolation(error)) throw new UserError("Cette adresse email a déjà un compte.");
     throw error;
@@ -23,63 +23,63 @@ function uniqueEmail<T>(run: () => T) {
 export async function createAgency(input: AgencyInput, account: { name: string; email: string }) {
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
-  const id = uniqueEmail(() => getDb().transaction((tx) => {
-    const agency = tx.insert(agencies).values(input).returning({ id: agencies.id }).get();
-    tx.insert(users).values({ ...account, role: "agency", agencyId: agency.id, passwordHash, mustChangePassword: true }).run();
+  const id = await uniqueEmail(() => getDb().transaction(async (tx) => {
+    const agency = await tx.insert(agencies).values(input).returning({ id: agencies.id }).get();
+    await tx.insert(users).values({ ...account, role: "agency", agencyId: agency.id, passwordHash, mustChangePassword: true }).run();
     return agency.id;
   }));
   return { id, password };
 }
 
-export function updateAgency(id: number, input: AgencyInput) {
-  getDb().update(agencies).set(input).where(eq(agencies.id, id)).run();
+export async function updateAgency(id: number, input: AgencyInput) {
+  await getDb().update(agencies).set(input).where(eq(agencies.id, id)).run();
 }
 
 /** Une agence suspendue garde ses données, mais ses comptes sont déconnectés aussitôt. */
-export function setAgencyActive(id: number, active: boolean) {
-  getDb().transaction((tx) => {
-    const agency = tx.select().from(agencies).where(eq(agencies.id, id)).get();
+export async function setAgencyActive(id: number, active: boolean) {
+  await getDb().transaction(async (tx) => {
+    const agency = await tx.select().from(agencies).where(eq(agencies.id, id)).get();
     if (!agency || agency.isInternal) throw new UserError("Cette agence ne peut pas être suspendue.");
-    tx.update(agencies).set({ active }).where(eq(agencies.id, id)).run();
+    await tx.update(agencies).set({ active }).where(eq(agencies.id, id)).run();
     if (!active) {
       const members = tx.select({ id: users.id }).from(users).where(eq(users.agencyId, id));
-      tx.delete(sessions).where(inArray(sessions.userId, members)).run();
+      await tx.delete(sessions).where(inArray(sessions.userId, members)).run();
     }
   });
 }
 
 export async function createAgencyUser(agencyId: number, account: { name: string; email: string }) {
-  const agency = getDb().select().from(agencies).where(eq(agencies.id, agencyId)).get();
+  const agency = await getDb().select().from(agencies).where(eq(agencies.id, agencyId)).get();
   if (!agency || agency.isInternal) throw new UserError("Choisissez une agence cliente.");
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
-  uniqueEmail(() => getDb().insert(users)
+  await uniqueEmail(() => getDb().insert(users)
     .values({ ...account, role: "agency", agencyId, passwordHash, mustChangePassword: true }).run());
   return password;
 }
 
-function getAgencyUser(userId: number) {
-  const user = getDb().select().from(users).where(and(eq(users.id, userId), eq(users.role, "agency"))).get();
+async function getAgencyUser(userId: number) {
+  const user = await getDb().select().from(users).where(and(eq(users.id, userId), eq(users.role, "agency"))).get();
   if (!user) throw new UserError("Compte introuvable.");
   return user;
 }
 
 export async function resetUserPassword(userId: number) {
-  const user = getAgencyUser(userId);
+  const user = await getAgencyUser(userId);
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
-  getDb().transaction((tx) => {
-    tx.update(users).set({ passwordHash, mustChangePassword: true }).where(eq(users.id, userId)).run();
-    tx.delete(sessions).where(eq(sessions.userId, userId)).run();
+  await getDb().transaction(async (tx) => {
+    await tx.update(users).set({ passwordHash, mustChangePassword: true }).where(eq(users.id, userId)).run();
+    await tx.delete(sessions).where(eq(sessions.userId, userId)).run();
   });
   return { email: user.email, password };
 }
 
-export function setUserActive(userId: number, active: boolean) {
-  getAgencyUser(userId);
-  getDb().transaction((tx) => {
-    tx.update(users).set({ active }).where(eq(users.id, userId)).run();
-    if (!active) tx.delete(sessions).where(eq(sessions.userId, userId)).run();
+export async function setUserActive(userId: number, active: boolean) {
+  await getAgencyUser(userId);
+  await getDb().transaction(async (tx) => {
+    await tx.update(users).set({ active }).where(eq(users.id, userId)).run();
+    if (!active) await tx.delete(sessions).where(eq(sessions.userId, userId)).run();
   });
 }
 
@@ -109,11 +109,11 @@ export function agencyOptions() {
     .orderBy(desc(agencies.isInternal), agencies.name).all();
 }
 
-export function getAgency(id: number) {
+export async function getAgency(id: number) {
   const db = getDb();
-  const agency = db.select().from(agencies).where(eq(agencies.id, id)).get();
+  const agency = await db.select().from(agencies).where(eq(agencies.id, id)).get();
   if (!agency) return null;
-  const members = db.select({
+  const members = await db.select({
     id: users.id, name: users.name, email: users.email, active: users.active, lastLoginAt: users.lastLoginAt,
     mustChangePassword: users.mustChangePassword,
   }).from(users).where(eq(users.agencyId, id)).orderBy(users.id).all();

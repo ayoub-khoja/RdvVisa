@@ -25,15 +25,15 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   const status = params.oneOf("statut", STATUSES);
   const agencyId = isAdmin ? params.integer("agence") : undefined;
   const q = params.text("q");
-  const { rows, total } = listClients(viewer, { q, status, agencyId, page: params.page });
-  const agencies = isAdmin ? agencyOptions() : undefined;
-  const counts = agencyId ? {} : clientCounts(viewer);
+  const { rows, total } = await listClients(viewer, { q, status, agencyId, page: params.page });
+  const agencies = isAdmin ? await agencyOptions() : undefined;
+  const counts = agencyId ? {} : await clientCounts(viewer);
 
   return (
     <>
       <PageHeader title="Clients">
         <Modal variant="secondary" trigger="Importer une liste" title="Importer des clients"><ImportClientsForm agencies={agencies} /></Modal>
-        <Modal trigger="Ajouter un client" title="Ajouter un client"><ClientForm agencies={agencies} mailboxes={mailboxOptions(viewer)} /></Modal>
+        <Modal trigger="Ajouter un client" title="Ajouter un client"><ClientForm agencies={agencies} mailboxes={await mailboxOptions(viewer)} /></Modal>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs label="Statut" items={[

@@ -13,12 +13,9 @@ import { clientCounts, endingWaitlists, getCounters, unresolvedCount } from "@/s
 export default async function DashboardPage() {
   const viewer = await requireUser();
   const isAdmin = viewer.role === "admin";
-  const counters = getCounters(viewer);
-  const clients = clientCounts(viewer);
-  const totals = billingTotals(viewer);
-  const upcoming = nextAppointments(viewer, 6);
-  const waitlists = endingWaitlists(viewer, 6);
-  const unresolved = unresolvedCount(viewer);
+  const [counters, clients, totals, upcoming, waitlists, unresolved] = await Promise.all([
+    getCounters(viewer), clientCounts(viewer), billingTotals(viewer), nextAppointments(viewer, 6), endingWaitlists(viewer, 6), unresolvedCount(viewer),
+  ]);
 
   const actions = [
     { value: counters.toConfirm, label: "rendez-vous à confirmer", href: "/rendez-vous" },

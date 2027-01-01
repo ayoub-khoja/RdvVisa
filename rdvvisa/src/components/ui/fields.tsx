@@ -30,7 +30,7 @@ export function TextField({ label, hint, ...props }: Common & Omit<ComponentProp
   const control = useControl({ name: props.name, hint });
   return (
     <FieldShell label={label} name={props.name} hint={hint} id={control.id}>
-      <input {...props} {...control} className={`${CONTROL} h-10`} />
+      <input {...props} {...control} className={`${CONTROL} h-10 file:mr-3 file:h-full file:font-medium`} />
     </FieldShell>
   );
 }

@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Ticket" };
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireUser();
-  const ticket = getTicket(viewer, await readId(params));
+  const ticket = await getTicket(viewer, await readId(params));
   if (!ticket) notFound();
   const closed = ticket.status === "closed";
   return (

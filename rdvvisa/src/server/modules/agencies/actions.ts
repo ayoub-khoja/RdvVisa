@@ -26,14 +26,14 @@ export const createAgencyAction = protectedAction(
 export const updateAgencyAction = protectedAction(
   "admin",
   z.object({ ...agencyFields, id: idField }),
-  (_viewer, { id, ...agency }) => {
-    updateAgency(id, agency);
+  async (_viewer, { id, ...agency }) => {
+    await updateAgency(id, agency);
     return { message: "Agence enregistrée." };
   },
 );
 
-export const setAgencyActiveAction = protectedAction("admin", toggle, (_viewer, { id, active }) => {
-  setAgencyActive(id, active === "true");
+export const setAgencyActiveAction = protectedAction("admin", toggle, async (_viewer, { id, active }) => {
+  await setAgencyActive(id, active === "true");
   return { message: active === "true" ? "Agence réactivée." : "Agence suspendue : ses comptes sont déconnectés." };
 });
 
@@ -51,7 +51,7 @@ export const resetPasswordAction = protectedAction("admin", z.object({ id: idFie
   credentials: await resetUserPassword(id),
 }));
 
-export const setUserActiveAction = protectedAction("admin", toggle, (_viewer, { id, active }) => {
-  setUserActive(id, active === "true");
+export const setUserActiveAction = protectedAction("admin", toggle, async (_viewer, { id, active }) => {
+  await setUserActive(id, active === "true");
   return { message: active === "true" ? "Compte réactivé." : "Compte désactivé." };
 });

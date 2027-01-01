@@ -8,17 +8,17 @@ import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 
 const person = { name: "Test", email: "test@exemple.test", mustChangePassword: false };
 
-export function makeAdmin(): Viewer {
-  return { ...person, role: "admin", agencyId: null, userId: createFirstAdmin({ name: "Admin", email: "admin@exemple.test" }, "x") };
+export async function makeAdmin(): Promise<Viewer> {
+  return { ...person, role: "admin", agencyId: null, userId: await createFirstAdmin({ name: "Admin", email: "admin@exemple.test" }, "x") };
 }
 
 export async function makeAgency(name: string) {
   const { id } = await createAgency({ name, contactName: "", phone: "", city: "", monthlyFee: 50_000 }, { name, email: `${name}@exemple.test` });
   const address = `boite-${name}@exemple.test`;
-  addMailboxes(id, [address]);
+  await addMailboxes(id, [address]);
   // L'administrateur de test est le compte 1, les agences suivent dans l'ordre de création.
   const viewer: Viewer = { ...person, role: "agency", agencyId: id, userId: 1 };
-  return { id, viewer, address, mailboxId: mailboxOptions(viewer)[0]!.id };
+  return { id, viewer, address, mailboxId: (await mailboxOptions(viewer))[0]!.id };
 }
 
 export function makeClient(viewer: Viewer, fullName: string, input: Partial<ClientInput> = {}) {

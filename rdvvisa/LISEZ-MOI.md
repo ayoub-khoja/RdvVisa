@@ -47,18 +47,22 @@ Le format réel des emails TLScontact n'a pas encore été vérifié. Les règle
 
 ## Accès des agences
 
-Par défaut, RdvVisa est visible seulement depuis ce PC. `npm run start:reseau` l'ouvre aux appareils du même
-réseau local, sans chiffrement : à réserver à un réseau de confiance. Pour des agences à distance, il faut un
-hébergement en https (`APP_URL`, voir `.env.example`).
+En local, RdvVisa est visible seulement depuis ce PC. `npm run start:reseau` l'ouvre aux appareils du même
+réseau local, sans chiffrement : à réserver à un réseau de confiance. Pour des agences à distance, suivez
+**MISE-EN-LIGNE.md** : le site fonctionne sur Vercel avec une base Turso.
 
 ## Données
 
-Tout est dans le dossier `data` : la base `rdvvisa.db` et la clé `secret.key`, qui déchiffre le mot de passe de la
-boîte centrale. **Réglages > Télécharger une sauvegarde** copie la base. Ne partagez jamais ce dossier.
+En local, tout est dans le dossier `data` : la base `rdvvisa.db` et la clé `secret.key`, qui déchiffre le mot de passe de la
+boîte centrale. **Réglages > Télécharger une sauvegarde** crée un fichier `.rdvvisa` avec toutes les
+données, à reprendre sur la page d'installation d'un autre RdvVisa vide. Il ne contient pas la connexion à la boîte
+centrale : reconnectez-la. Ne partagez jamais ce fichier ni ce dossier.
+
+La version locale et la version en ligne sont deux bases séparées : après la mise en ligne, travaillez seulement en ligne.
 
 ## Code
 
-Next.js (App Router), TypeScript, SQLite avec Drizzle, Tailwind CSS.
+Next.js (App Router), TypeScript, SQLite (fichier local ou Turso en ligne) avec Drizzle, Tailwind CSS.
 
 ```
 src/app/(acces)          connexion, installation, premier mot de passe
@@ -82,3 +86,4 @@ Règle centrale : toute requête sur des données d'agence passe par `scopeTo(vi
 | `npm run db:generate` | créer une migration après un changement de `schema.ts` |
 
 Après une modification du code, lancez `npm run build` avant `LANCER.bat`.
+Dans une transaction, utilisez seulement `tx` : un appel à `getDb()` y resterait bloqué en local.

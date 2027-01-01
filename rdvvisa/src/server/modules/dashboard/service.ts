@@ -7,21 +7,25 @@ import { getDb } from "@/server/db";
 import { agencies, appointments, clients, emails, mailboxes, tickets } from "@/server/db/schema";
 
 /** Compteurs du menu et des alertes. Appelé à chaque page : uniquement des index. */
-export function getCounters(viewer: Viewer) {
+export async function getCounters(viewer: Viewer) {
   const db = getDb();
-  const toConfirm = db.select({ value: count(), latest: sql<number>`coalesce(max(${appointments.id}), 0)` }).from(appointments)
-    .where(and(eq(appointments.status, "to_confirm"), scopeTo(viewer, appointments.agencyId))).get()!;
-  const review = db.select({ value: count() }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
-    .where(and(eq(emails.status, "review"), scopeTo(viewer, mailboxes.agencyId))).get()!;
-  const waiting = db.select({ value: count() }).from(tickets)
-    .where(and(ne(tickets.status, "closed"), ne(tickets.lastAuthorRole, viewer.role), scopeTo(viewer, tickets.agencyId))).get()!;
-  return { toConfirm: toConfirm.value, latestAppointment: toConfirm.latest, emails: review.value, tickets: waiting.value };
+  const [toConfirm, review, waiting] = await Promise.all([
+    db.select({ value: count(), latest: sql<number>`coalesce(max(${appointments.id}), 0)` }).from(appointments)
+    .where(and(eq(appointments.status, "to_confirm"), scopeTo(viewer, appointments.agencyId))).get(),
+    db.select({ value: count() }).from(emails).leftJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
+    .where(and(eq(emails.status, "review"), scopeTo(viewer, mailboxes.agencyId))).get(),
+    db.select({ value: count() }).from(tickets)
+    .where(and(ne(tickets.status, "closed"), ne(tickets.lastAuthorRole, viewer.role), scopeTo(viewer, tickets.agencyId))).get(),
+  ]);
+  return {
+    toConfirm: toConfirm?.value ?? 0, latestAppointment: toConfirm?.latest ?? 0, emails: review?.value ?? 0, tickets: waiting?.value ?? 0,
+  };
 }
 
-export type Counters = ReturnType<typeof getCounters>;
+export type Counters = Awaited<ReturnType<typeof getCounters>>;
 
-export function clientCounts(viewer: Viewer) {
-  const rows = getDb().select({ status: clients.status, value: count() }).from(clients)
+export async function clientCounts(viewer: Viewer) {
+  const rows = await getDb().select({ status: clients.status, value: count() }).from(clients)
     .where(scopeTo(viewer, clients.agencyId)).groupBy(clients.status).all();
   return Object.fromEntries(rows.map((row) => [row.status, row.value])) as Partial<Record<ClientStatus, number>>;
 }
@@ -36,8 +40,8 @@ export function endingWaitlists(viewer: Viewer, limit: number) {
 }
 
 /** Rendez-vous dont la date est passée sans résultat noté. */
-export function unresolvedCount(viewer: Viewer) {
-  return getDb().select({ value: count() }).from(appointments)
+export async function unresolvedCount(viewer: Viewer) {
+  return (await getDb().select({ value: count() }).from(appointments)
     .where(and(inArray(appointments.status, ["to_confirm", "confirmed"]), lt(appointments.date, today()), scopeTo(viewer, appointments.agencyId)))
-    .get()!.value;
+    .get())!.value;
 }

@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Agence" };
 
 export default async function AgencyPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
-  const data = getAgency(await readId(params));
+  const data = await getAgency(await readId(params));
   if (!data) notFound();
   const { agency, members } = data;
   const links = [

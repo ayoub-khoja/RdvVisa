@@ -43,7 +43,7 @@ export async function runAction<S extends z.ZodType>(
     unstable_rethrow(error);
     if (error instanceof UserError) return { ok: false, message: error.message };
     console.error("[action]", error);
-    return { ok: false, message: "Une erreur est survenue. Réessayez ; le détail est dans la fenêtre du serveur." };
+    return { ok: false, message: "Une erreur est survenue. Réessayez dans un instant." };
   }
 }
 

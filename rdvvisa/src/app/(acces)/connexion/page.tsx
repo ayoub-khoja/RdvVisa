@@ -4,13 +4,14 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { TextField } from "@/components/ui/fields";
 import { getViewer } from "@/server/auth/session";
 import { loginAction } from "@/server/modules/account/actions";
-import { isInstalled } from "@/server/modules/account/service";
+import { isInstalled, startupProblem } from "@/server/modules/account/service";
 
 export const metadata: Metadata = { title: "Connexion" };
 
 export default async function LoginPage() {
   if (await getViewer()) redirect("/");
-  if (!isInstalled()) redirect("/installation");
+  if (await startupProblem()) redirect("/configuration");
+  if (!(await isInstalled())) redirect("/installation");
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">Connexion</h1>

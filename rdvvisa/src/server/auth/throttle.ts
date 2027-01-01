@@ -1,17 +1,39 @@
+import "server-only";
+import { and, gt, inArray, lt, sql } from "drizzle-orm";
+import { headers } from "next/headers";
+import { getDb } from "@/server/db";
+import { failedAttempts } from "@/server/db/schema";
+import { UserError } from "@/server/errors";
+
 const WINDOW_MS = 15 * 60_000;
-const MAX_FAILURES = 8;
-const failures = new Map<string, { count: number; until: number }>();
 
-/** Limite les essais de mot de passe par compte. En mémoire : suffisant pour un seul serveur. */
-export function isThrottled(key: string) {
-  const entry = failures.get(key);
-  if (entry && entry.until < Date.now()) failures.delete(key);
-  return (failures.get(key)?.count ?? 0) >= MAX_FAILURES;
+export type Limit = { key: string; max: number };
+
+/**
+ * Deux limites pour un même compte : stricte par adresse internet, plus large au total.
+ * Un inconnu ne peut donc pas bloquer facilement le compte d'un autre.
+ */
+export async function attemptLimits(subject: string): Promise<Limit[]> {
+  const address = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  return [{ key: `${subject}|${address}`, max: 8 }, { key: subject, max: 60 }];
 }
 
-export function recordFailure(key: string) {
-  if (failures.size > 5000) failures.clear();
-  failures.set(key, { count: (failures.get(key)?.count ?? 0) + 1, until: Date.now() + WINDOW_MS });
+/** Exécute la vérification, compte l'échec et refuse de continuer au-delà de la limite. */
+export async function guardAttempts(limits: Limit[], verify: () => Promise<boolean>, refusal: string) {
+  const db = getDb();
+  const keys = limits.map((limit) => limit.key);
+  const now = new Date();
+  const known = await db.select().from(failedAttempts).where(and(inArray(failedAttempts.key, keys), gt(failedAttempts.expiresAt, now))).all();
+  if (known.some((row) => row.count >= limits.find((limit) => limit.key === row.key)!.max)) {
+    throw new UserError("Trop d'essais. Réessayez dans 15 minutes.");
+  }
+  if (await verify()) {
+    if (known.length) await db.delete(failedAttempts).where(inArray(failedAttempts.key, keys)).run();
+    return;
+  }
+  const expiresAt = new Date(now.getTime() + WINDOW_MS);
+  await db.delete(failedAttempts).where(lt(failedAttempts.expiresAt, now)).run();
+  await db.insert(failedAttempts).values(keys.map((key) => ({ key, count: 1, expiresAt })))
+    .onConflictDoUpdate({ target: failedAttempts.key, set: { count: sql`${failedAttempts.count} + 1`, expiresAt } }).run();
+  throw new UserError(refusal);
 }
-
-export const clearFailures = (key: string) => failures.delete(key);

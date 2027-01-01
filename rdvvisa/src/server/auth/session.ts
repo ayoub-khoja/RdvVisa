@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/server/db";
+import { missingSettings } from "@/server/env";
 import { agencies, sessions, users } from "@/server/db/schema";
 import type { Viewer } from "./viewer";
 
@@ -17,12 +18,12 @@ export async function createSession(userId: number) {
   const db = getDb();
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + DURATION_MS);
-  db.delete(sessions).where(lt(sessions.expiresAt, new Date())).run();
-  db.insert(sessions).values({ tokenHash: hashToken(token), userId, expiresAt }).run();
+  await db.delete(sessions).where(lt(sessions.expiresAt, new Date())).run();
+  await db.insert(sessions).values({ tokenHash: hashToken(token), userId, expiresAt }).run();
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.APP_URL?.startsWith("https://") ?? false,
+    secure: process.env.VERCEL !== undefined || (process.env.APP_URL?.startsWith("https://") ?? false),
     path: "/",
     expires: expiresAt,
   });
@@ -31,21 +32,21 @@ export async function createSession(userId: number) {
 export async function destroySession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) getDb().delete(sessions).where(eq(sessions.tokenHash, hashToken(token))).run();
+  if (token) await getDb().delete(sessions).where(eq(sessions.tokenHash, hashToken(token))).run();
   jar.delete(COOKIE);
 }
 
 /** Déconnecte toutes les autres fenêtres, après un changement de mot de passe. */
 export async function revokeOtherSessions(userId: number) {
   const token = (await cookies()).get(COOKIE)?.value ?? "";
-  getDb().delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hashToken(token)))).run();
+  await getDb().delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hashToken(token)))).run();
 }
 
 /** Lu une seule fois par requête grâce à `cache`. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const row = getDb()
+  if (!token || missingSettings().length) return null;
+  const row = await getDb()
     .select({ user: users, agencyActive: agencies.active })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))

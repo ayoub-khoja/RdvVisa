@@ -25,111 +25,111 @@ let b: Awaited<ReturnType<typeof makeAgency>>;
 const inDays = (days: number) => addDays(today(), days);
 const slot = (days: number) => ({ date: inDays(days), time: "09:00", center: "Tunis" });
 const body = (reference: string, days: number) => `Référence : ${reference}\nRendez-vous : ${formatDate(inDays(days))} à 09:00`;
-const emailCount = () => getDb().select().from(emails).all().length;
-const lastEmail = (viewer: Viewer) => listEmails(viewer, { status: "review" }).rows[0]!.id;
+const emailCount = async () => (await getDb().select().from(emails).all()).length;
+const lastEmail = async (viewer: Viewer) => (await listEmails(viewer, { status: "review" })).rows[0]!.id;
 
 beforeAll(async () => {
-  admin = makeAdmin();
+  admin = await makeAdmin();
   a = await makeAgency("alpha");
   b = await makeAgency("beta");
 });
 
 describe("cloisonnement entre agences", () => {
-  it("cache tout ce qui appartient à une autre agence", () => {
-    const client = makeClient(a.viewer, "Secret Alpha", { reference: "ALPHA100", mailboxId: a.mailboxId });
-    ingestEmail(makeEmail(a.address, body("ALPHA100", 20)));
-    ingestEmail(makeEmail(a.address, "Aucune date ici, TLScontact"));
-    const appointment = listAppointments(a.viewer, { view: "all" }).rows[0]!;
-    const email = lastEmail(a.viewer);
-    const charge = createCharge({ agencyId: a.id, label: "Test", amount: 1000, dueDate: today() });
-    const ticket = createTicket(a.viewer, null, { subject: "S", priority: "normal", body: "B" });
+  it("cache tout ce qui appartient à une autre agence", async () => {
+    const client = await makeClient(a.viewer, "Secret Alpha", { reference: "ALPHA100", mailboxId: a.mailboxId });
+    await ingestEmail(makeEmail(a.address, body("ALPHA100", 20)));
+    await ingestEmail(makeEmail(a.address, "Aucune date ici, TLScontact"));
+    const appointment = (await listAppointments(a.viewer, { view: "all" })).rows[0]!;
+    const email = await lastEmail(a.viewer);
+    const charge = await createCharge({ agencyId: a.id, label: "Test", amount: 1000, dueDate: today() });
+    const ticket = await createTicket(a.viewer, null, { subject: "S", priority: "normal", body: "B" });
 
-    expect(getClient(b.viewer, client)).toBeNull();
-    expect(listClients(b.viewer, { agencyId: a.id }).total).toBe(0);
-    expect(listAppointments(b.viewer, { view: "all", agencyId: a.id }).total).toBe(0);
-    expect(getEmail(b.viewer, email)).toBeNull();
-    expect(getCharge(b.viewer, charge)).toBeNull();
-    expect(listCharges(b.viewer, { view: "all", agencyId: a.id }).total).toBe(0);
-    expect(getTicket(b.viewer, ticket)).toBeNull();
-    expect(getCounters(b.viewer)).toMatchObject({ toConfirm: 0, emails: 0, tickets: 0 });
+    expect(await getClient(b.viewer, client)).toBeNull();
+    expect((await listClients(b.viewer, { agencyId: a.id })).total).toBe(0);
+    expect((await listAppointments(b.viewer, { view: "all", agencyId: a.id })).total).toBe(0);
+    expect(await getEmail(b.viewer, email)).toBeNull();
+    expect(await getCharge(b.viewer, charge)).toBeNull();
+    expect((await listCharges(b.viewer, { view: "all", agencyId: a.id })).total).toBe(0);
+    expect(await getTicket(b.viewer, ticket)).toBeNull();
+    expect(await getCounters(b.viewer)).toMatchObject({ toConfirm: 0, emails: 0, tickets: 0 });
 
-    expect(() => setAppointmentStatus(b.viewer, appointment.id, "confirmed")).toThrow("introuvable");
-    expect(() => replyToTicket(b.viewer, ticket, "x")).toThrow("introuvable");
-    expect(() => ignoreEmail(b.viewer, email)).toThrow();
-    expect(() => resolveEmail(b.viewer, email, [client], slot(5))).toThrow("introuvable");
-    expect(getClient(admin, client)?.agency).toBe("alpha");
+    await expect(setAppointmentStatus(b.viewer, appointment.id, "confirmed")).rejects.toThrow("introuvable");
+    await expect(replyToTicket(b.viewer, ticket, "x")).rejects.toThrow("introuvable");
+    await expect(ignoreEmail(b.viewer, email)).rejects.toThrow();
+    await expect(resolveEmail(b.viewer, email, [client], slot(5))).rejects.toThrow("introuvable");
+    expect((await getClient(admin, client))?.agency).toBe("alpha");
   });
 
-  it("refuse de rattacher un client à la boîte d'une autre agence", () => {
-    const id = makeClient(b.viewer, "Client Beta");
-    const { client } = getClient(b.viewer, id)!;
-    expect(() => updateClient(b.viewer, id, { ...client, mailboxId: a.mailboxId })).toThrow("n'appartient pas");
+  it("refuse de rattacher un client à la boîte d'une autre agence", async () => {
+    const id = await makeClient(b.viewer, "Client Beta");
+    const { client } = (await getClient(b.viewer, id))!;
+    await expect(updateClient(b.viewer, id, { ...client, mailboxId: a.mailboxId })).rejects.toThrow("n'appartient pas");
   });
 
-  it("ignore l'agence demandée par un compte agence", () => {
-    importClients(b.viewer, a.id, [["Import Beta"]]);
-    expect(listClients(b.viewer, { q: "import beta" }).total).toBe(1);
+  it("ignore l'agence demandée par un compte agence", async () => {
+    await importClients(b.viewer, a.id, [["Import Beta"]]);
+    expect((await listClients(b.viewer, { q: "import beta" })).total).toBe(1);
   });
 
-  it("ne cherche les clients d'un email que dans l'agence de sa boîte", () => {
-    makeClient(b.viewer, "Autre Personne", { reference: "BETA500" });
-    expect(ingestEmail(makeEmail(a.address, body("BETA500", 20)))).toBe("review");
+  it("ne cherche les clients d'un email que dans l'agence de sa boîte", async () => {
+    await makeClient(b.viewer, "Autre Personne", { reference: "BETA500" });
+    expect(await ingestEmail(makeEmail(a.address, body("BETA500", 20)))).toBe("review");
   });
 });
 
 describe("vue de l'administrateur", () => {
-  it("compte clients, boîtes et rendez-vous par agence", () => {
-    const row = listAgencies().find(({ agency }) => agency.id === a.id)!;
+  it("compte clients, boîtes et rendez-vous par agence", async () => {
+    const row = (await listAgencies()).find(({ agency }) => agency.id === a.id)!;
     expect(row).toMatchObject({ clients: 1, mailboxes: 1, toConfirm: 1 });
-    expect(listMailboxes().find((box) => box.agencyId === a.id)).toMatchObject({ address: a.address, clients: 1 });
+    expect((await listMailboxes()).find((box) => box.agencyId === a.id)).toMatchObject({ address: a.address, clients: 1 });
   });
 });
 
 describe("emails et rendez-vous", () => {
-  it("enregistre, évite les doublons et remplace l'ancien rendez-vous", () => {
-    const id = makeClient(a.viewer, "Suivi Complet", { reference: "SUIVI1", mailboxId: a.mailboxId });
+  it("enregistre, évite les doublons et remplace l'ancien rendez-vous", async () => {
+    const id = await makeClient(a.viewer, "Suivi Complet", { reference: "SUIVI1", mailboxId: a.mailboxId });
     const first = makeEmail(a.address, body("SUIVI1", 10));
-    expect(ingestEmail(first)).toBe("registered");
-    expect(ingestEmail(first)).toBe("duplicate");
-    expect(ingestEmail(makeEmail(a.address, body("SUIVI1", 10)))).toBe("registered");
-    expect(getClient(a.viewer, id)!.history).toHaveLength(1);
+    expect(await ingestEmail(first)).toBe("registered");
+    expect(await ingestEmail(first)).toBe("duplicate");
+    expect(await ingestEmail(makeEmail(a.address, body("SUIVI1", 10)))).toBe("registered");
+    expect((await getClient(a.viewer, id))!.history).toHaveLength(1);
 
-    expect(ingestEmail(makeEmail(a.address, body("SUIVI1", 15)))).toBe("registered");
-    expect(getClient(a.viewer, id)!.history.map((row) => row.status)).toEqual(["to_confirm", "replaced"]);
+    expect(await ingestEmail(makeEmail(a.address, body("SUIVI1", 15)))).toBe("registered");
+    expect((await getClient(a.viewer, id))!.history.map((row) => row.status)).toEqual(["to_confirm", "replaced"]);
 
     const old = makeEmail(a.address, body("SUIVI1", 12), { receivedAt: new Date(Date.now() - 3_600_000) });
-    expect(ingestEmail(old)).toBe("review");
-    expect(getClient(a.viewer, id)!.history[0]!.date).toBe(inDays(15));
+    expect(await ingestEmail(old)).toBe("review");
+    expect((await getClient(a.viewer, id))!.history[0]!.date).toBe(inDays(15));
   });
 
-  it("fait suivre le statut du client", () => {
-    const id = makeClient(a.viewer, "Statut Client", { reference: "STATUT1" });
-    ingestEmail(makeEmail(a.address, body("STATUT1", 10)));
-    const status = () => getClient(a.viewer, id)!.client.status;
-    const appointment = getClient(a.viewer, id)!.history[0]!.id;
-    expect(status()).toBe("to_confirm");
-    setAppointmentStatus(a.viewer, appointment, "confirmed");
-    expect(status()).toBe("confirmed");
-    setAppointmentStatus(a.viewer, appointment, "cancelled");
-    expect(status()).toBe("waiting");
+  it("fait suivre le statut du client", async () => {
+    const id = await makeClient(a.viewer, "Statut Client", { reference: "STATUT1" });
+    await ingestEmail(makeEmail(a.address, body("STATUT1", 10)));
+    const status = async () => (await getClient(a.viewer, id))!.client.status;
+    const appointment = (await getClient(a.viewer, id))!.history[0]!.id;
+    expect(await status()).toBe("to_confirm");
+    await setAppointmentStatus(a.viewer, appointment, "confirmed");
+    expect(await status()).toBe("confirmed");
+    await setAppointmentStatus(a.viewer, appointment, "cancelled");
+    expect(await status()).toBe("waiting");
   });
 
-  it("ne garde pas les emails sans rapport et vérifie les expéditeurs inconnus", () => {
-    const before = emailCount();
-    expect(ingestEmail(makeEmail(a.address, "Promo du jour", { sender: "pub@boutique.test", subject: "Soldes" }))).toBe("skipped");
-    expect(emailCount()).toBe(before);
-    makeClient(a.viewer, "Cible Fraude", { reference: "FRAUDE1" });
+  it("ne garde pas les emails sans rapport et vérifie les expéditeurs inconnus", async () => {
+    const before = await emailCount();
+    expect(await ingestEmail(makeEmail(a.address, "Promo du jour", { sender: "pub@boutique.test", subject: "Soldes" }))).toBe("skipped");
+    expect(await emailCount()).toBe(before);
+    await makeClient(a.viewer, "Cible Fraude", { reference: "FRAUDE1" });
     const fake = makeEmail(a.address, `TLScontact\n${body("FRAUDE1", 10)}`, { sender: "x@faux-tlscontact.com" });
-    expect(ingestEmail(fake)).toBe("review");
+    expect(await ingestEmail(fake)).toBe("review");
   });
 
-  it("traite un email à vérifier pour plusieurs clients", () => {
-    const ids = [makeClient(b.viewer, "Famille Un"), makeClient(b.viewer, "Famille Deux")];
-    ingestEmail(makeEmail(b.address, "Message sans date"));
-    const email = lastEmail(b.viewer);
-    resolveEmail(b.viewer, email, ids, slot(30));
-    expect(getEmail(b.viewer, email)!.linked).toHaveLength(2);
-    expect(() => resolveEmail(b.viewer, email, ids, slot(31))).toThrow("déjà traité");
+  it("traite un email à vérifier pour plusieurs clients", async () => {
+    const ids = [await makeClient(b.viewer, "Famille Un"), await makeClient(b.viewer, "Famille Deux")];
+    await ingestEmail(makeEmail(b.address, "Message sans date"));
+    const email = await lastEmail(b.viewer);
+    await resolveEmail(b.viewer, email, ids, slot(30));
+    expect((await getEmail(b.viewer, email))!.linked).toHaveLength(2);
+    await expect(resolveEmail(b.viewer, email, ids, slot(31))).rejects.toThrow("déjà traité");
   });
 });
 
@@ -138,45 +138,45 @@ describe("paiements", () => {
     expect([parseMoney("50"), parseMoney("1 250,500"), parseMoney("-5"), parseMoney("abc"), parseMoney("1.2345")]).toEqual([50_000, 1_250_500, null, null, null]);
   });
 
-  it("suit le paiement partiel et refuse un trop-perçu", () => {
-    const id = createCharge({ agencyId: b.id, label: "Service", amount: 100_000, dueDate: inDays(5) });
+  it("suit le paiement partiel et refuse un trop-perçu", async () => {
+    const id = await createCharge({ agencyId: b.id, label: "Service", amount: 100_000, dueDate: inDays(5) });
     const pay = (amount: number) => addPayment({ chargeId: id, amount, method: "cash", paidOn: today() });
-    pay(40_000);
-    expect(getCharge(admin, id)).toMatchObject({ paid: 40_000, status: "partial" });
-    expect(() => pay(60_001)).toThrow("Il ne reste que 60 DT");
-    pay(60_000);
-    expect(getCharge(admin, id)!.status).toBe("paid");
-    expect(billingTotals(b.viewer)).toMatchObject({ due: 0, received: 100_000 });
+    await pay(40_000);
+    expect(await getCharge(admin, id)).toMatchObject({ paid: 40_000, status: "partial" });
+    await expect(pay(60_001)).rejects.toThrow("Il ne reste que 60 DT");
+    await pay(60_000);
+    expect((await getCharge(admin, id))!.status).toBe("paid");
+    expect(await billingTotals(b.viewer)).toMatchObject({ due: 0, received: 100_000 });
   });
 
-  it("marque le retard et ne crée un abonnement qu'une fois par mois", () => {
-    const late = createCharge({ agencyId: b.id, label: "Vieux", amount: 5000, dueDate: inDays(-1) });
-    expect(getCharge(admin, late)!.status).toBe("late");
-    expect(createMonthlyCharges("2027-02")).toEqual({ created: 2, payers: 2 });
-    expect(createMonthlyCharges("2027-02").created).toBe(0);
+  it("marque le retard et ne crée un abonnement qu'une fois par mois", async () => {
+    const late = await createCharge({ agencyId: b.id, label: "Vieux", amount: 5000, dueDate: inDays(-1) });
+    expect((await getCharge(admin, late))!.status).toBe("late");
+    expect(await createMonthlyCharges("2027-02")).toEqual({ created: 2, payers: 2 });
+    expect((await createMonthlyCharges("2027-02")).created).toBe(0);
   });
 });
 
 describe("tickets, installation et exemple", () => {
-  it("signale à chacun les réponses de l'autre", () => {
-    const id = createTicket(b.viewer, null, { subject: "Aide", priority: "urgent", body: "?" });
-    const waits = (viewer: Viewer) => listTickets(viewer, { view: "open" }).rows.find((row) => row.id === id)!.awaitsReply;
-    expect([waits(admin), waits(b.viewer)]).toEqual([true, false]);
-    replyToTicket(admin, id, "Voilà");
-    expect([waits(admin), waits(b.viewer)]).toEqual([false, true]);
+  it("signale à chacun les réponses de l'autre", async () => {
+    const id = await createTicket(b.viewer, null, { subject: "Aide", priority: "urgent", body: "?" });
+    const waits = async (viewer: Viewer) => (await listTickets(viewer, { view: "open" })).rows.find((row) => row.id === id)!.awaitsReply;
+    expect([await waits(admin), await waits(b.viewer)]).toEqual([true, false]);
+    await replyToTicket(admin, id, "Voilà");
+    expect([await waits(admin), await waits(b.viewer)]).toEqual([false, true]);
   });
 
-  it("n'accepte qu'une installation", () => {
-    expect(() => createFirstAdmin({ name: "Pirate", email: "p@exemple.test" }, "x")).toThrow("déjà installé");
+  it("n'accepte qu'une installation", async () => {
+    await expect(createFirstAdmin({ name: "Pirate", email: "p@exemple.test" }, "x")).rejects.toThrow("déjà installé");
   });
 
   it("charge puis retire l'exemple sans toucher au reste", async () => {
-    const total = () => listClients(admin, {}).total;
-    const before = total();
+    const total = async () => (await listClients(admin, {})).total;
+    const before = await total();
     await loadDemo();
-    expect(total()).toBe(before + 12);
-    removeDemo();
-    expect(total()).toBe(before);
+    expect(await total()).toBe(before + 12);
+    await removeDemo();
+    expect(await total()).toBe(before);
   });
 
   it("chiffre les mots de passe de boîte", () => {

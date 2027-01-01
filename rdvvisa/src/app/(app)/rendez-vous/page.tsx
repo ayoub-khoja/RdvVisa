@@ -30,23 +30,23 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
   const q = params.text("q");
   const requestedMonth = params.text("mois");
   const month = requestedMonth && /^20\d{2}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : today().slice(0, 7);
-  const list = view === "calendrier" ? null : listAppointments(viewer, { view, q, agencyId, page: params.page });
-  const { toConfirm } = getCounters(viewer);
+  const list = view === "calendrier" ? null : await listAppointments(viewer, { view, q, agencyId, page: params.page });
+  const { toConfirm } = await getCounters(viewer);
 
   return (
     <>
       <PageHeader title="Rendez-vous">
-        <Modal trigger="Ajouter un rendez-vous" title="Ajouter un rendez-vous"><AppointmentForm clients={clientOptions(viewer)} /></Modal>
+        <Modal trigger="Ajouter un rendez-vous" title="Ajouter un rendez-vous"><AppointmentForm clients={await clientOptions(viewer)} /></Modal>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs label="Vues" items={VIEWS.map((item) => ({
           href: withQuery("/rendez-vous", { vue: item, agence: agencyId }), label: LABELS[item], active: item === view, count: item === "to_confirm" ? toConfirm : undefined,
         }))} />
         {list && <SearchForm label="Nom, référence ou téléphone" value={q} hidden={{ vue: view, agence: agencyId }} />}
-        {isAdmin && <AgencyFilter agencies={agencyOptions()} value={agencyId} hidden={{ vue: view, q }} />}
+        {isAdmin && <AgencyFilter agencies={await agencyOptions()} value={agencyId} hidden={{ vue: view, q }} />}
       </div>
       {view === "calendrier" ? (
-        <MonthCalendar month={month} days={calendarAppointments(viewer, month, agencyId)} query={{ vue: view, agence: agencyId }} />
+        <MonthCalendar month={month} days={await calendarAppointments(viewer, month, agencyId)} query={{ vue: view, agence: agencyId }} />
       ) : list && (
         <Panel flush>
           {list.rows.length ? <AppointmentList rows={list.rows} showAgency={isAdmin} /> : (

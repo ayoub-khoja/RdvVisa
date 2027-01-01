@@ -20,8 +20,8 @@ const clientFields = {
 export const createClientAction = protectedAction(
   "user",
   z.object({ ...clientFields, agencyId: optionalId }),
-  (viewer, { agencyId, ...input }) => {
-    createClient(viewer, agencyId, input);
+  async (viewer, { agencyId, ...input }) => {
+    await createClient(viewer, agencyId, input);
     return { message: `${input.fullName} est ajouté.` };
   },
 );
@@ -29,8 +29,8 @@ export const createClientAction = protectedAction(
 export const updateClientAction = protectedAction(
   "user",
   z.object({ ...clientFields, id: idField }),
-  (viewer, { id, ...input }) => {
-    updateClient(viewer, id, input);
+  async (viewer, { id, ...input }) => {
+    await updateClient(viewer, id, input);
     return { message: "Fiche client enregistrée." };
   },
 );
@@ -38,8 +38,8 @@ export const updateClientAction = protectedAction(
 export const closeClientAction = protectedAction(
   "user",
   z.object({ id: idField, closed: z.enum(["true", "false"]) }),
-  (viewer, { id, closed }) => {
-    setClientClosed(viewer, id, closed === "true");
+  async (viewer, { id, closed }) => {
+    await setClientClosed(viewer, id, closed === "true");
     return { message: closed === "true" ? "Dossier fermé." : "Dossier rouvert." };
   },
 );
@@ -55,13 +55,13 @@ function toIso(date: string, line: number) {
 export const importClientsAction = protectedAction(
   "user",
   z.object({ agencyId: optionalId, lines: requiredText("Liste", 200_000) }),
-  (viewer, { agencyId, lines }) => {
+  async (viewer, { agencyId, lines }) => {
     const rows = lines.split(/\r?\n/).filter((line) => line.trim())
       .map((line) => line.split(/[;\t]/).map((cell) => cell.trim()))
       .map(([name = "", reference = "", phone = "", mailbox = "", date = ""], index) =>
         [name, reference, phone, mailbox, toIso(date, index + 1)]);
     if (rows.length > 2000) throw new UserError("2000 clients au maximum par import.");
-    const { created, skipped } = importClients(viewer, agencyId, rows);
+    const { created, skipped } = await importClients(viewer, agencyId, rows);
     return { message: `${created} client(s) ajouté(s)${skipped ? `, ${skipped} déjà présent(s)` : ""}.` };
   },
 );

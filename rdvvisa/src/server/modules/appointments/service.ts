@@ -23,25 +23,25 @@ export function activeAppointment(db: DbOrTx, clientId: number) {
  * Enregistre un rendez-vous. Un client n'a qu'un rendez-vous actif : l'ancien devient « remplacé ».
  * Le même créneau reçu deux fois n'est pas dupliqué.
  */
-export function registerAppointment(
+export async function registerAppointment(
   tx: DbOrTx,
   client: { id: number; agencyId: number },
   slot: Slot,
   options: { emailId?: number; status?: "to_confirm" | "confirmed" } = {},
 ) {
-  const current = activeAppointment(tx, client.id);
+  const current = await activeAppointment(tx, client.id);
   if (current && current.date === slot.date && (current.time === slot.time || !slot.time)) return current.id;
-  if (current) tx.update(appointments).set({ status: "replaced" }).where(eq(appointments.id, current.id)).run();
-  const created = tx.insert(appointments)
+  if (current) await tx.update(appointments).set({ status: "replaced" }).where(eq(appointments.id, current.id)).run();
+  const created = await tx.insert(appointments)
     .values({ ...slot, clientId: client.id, agencyId: client.agencyId, emailId: options.emailId, status: options.status ?? "to_confirm" })
     .returning({ id: appointments.id }).get();
-  syncClientStatus(tx, client.id);
+  await syncClientStatus(tx, client.id);
   return created.id;
 }
 
 export function createAppointment(viewer: Viewer, clientId: number, slot: Slot) {
-  return getDb().transaction((tx) => {
-    const client = getOwnedClient(tx, viewer, clientId);
+  return getDb().transaction(async (tx) => {
+    const client = await getOwnedClient(tx, viewer, clientId);
     if (client.status === "closed") throw new UserError("Ce dossier est fermé. Rouvrez-le d'abord.");
     return registerAppointment(tx, client, slot);
   });
@@ -56,17 +56,17 @@ const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   replaced: [],
 };
 
-export function setAppointmentStatus(viewer: Viewer, id: number, status: AppointmentStatus) {
-  getDb().transaction((tx) => {
-    const row = tx.select().from(appointments)
+export async function setAppointmentStatus(viewer: Viewer, id: number, status: AppointmentStatus) {
+  await getDb().transaction(async (tx) => {
+    const row = await tx.select().from(appointments)
       .where(and(eq(appointments.id, id), scopeTo(viewer, appointments.agencyId))).get();
     if (!row) throw new UserError("Rendez-vous introuvable.");
     if (!TRANSITIONS[row.status].includes(status)) throw new UserError("Ce changement de statut n'est pas possible.");
-    const active = activeAppointment(tx, row.clientId);
+    const active = await activeAppointment(tx, row.clientId);
     const reactivates = status === "to_confirm" || status === "confirmed";
     if (reactivates && active && active.id !== id) throw new UserError("Ce client a déjà un autre rendez-vous actif.");
-    tx.update(appointments).set({ status }).where(eq(appointments.id, id)).run();
-    syncClientStatus(tx, row.clientId);
+    await tx.update(appointments).set({ status }).where(eq(appointments.id, id)).run();
+    await syncClientStatus(tx, row.clientId);
   });
 }
 
@@ -81,11 +81,11 @@ const baseQuery = () =>
     .innerJoin(clients, eq(clients.id, appointments.clientId))
     .innerJoin(agencies, eq(agencies.id, appointments.agencyId));
 
-export type AppointmentRow = ReturnType<ReturnType<typeof baseQuery>["all"]>[number];
+export type AppointmentRow = Awaited<ReturnType<ReturnType<typeof baseQuery>["all"]>>[number];
 export type AppointmentView = "to_confirm" | "upcoming" | "past" | "all";
 export type AppointmentFilters = { view: AppointmentView; q?: string; agencyId?: number; page?: number };
 
-export function listAppointments(viewer: Viewer, { view, q = "", agencyId, page = 1 }: AppointmentFilters) {
+export async function listAppointments(viewer: Viewer, { view, q = "", agencyId, page = 1 }: AppointmentFilters) {
   const active = inArray(appointments.status, [...ACTIVE_STATUSES]);
   const byView = {
     to_confirm: eq(appointments.status, "to_confirm"),
@@ -102,15 +102,15 @@ export function listAppointments(viewer: Viewer, { view, q = "", agencyId, page 
   );
   const ascending = view === "upcoming" || view === "to_confirm";
   const order = ascending ? [asc(appointments.date), asc(appointments.time)] : [desc(appointments.date), desc(appointments.time)];
-  const rows = baseQuery().where(where).orderBy(...order).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE).all();
-  const total = getDb().select({ value: count() }).from(appointments)
-    .innerJoin(clients, eq(clients.id, appointments.clientId)).where(where).get()?.value ?? 0;
+  const rows = await baseQuery().where(where).orderBy(...order).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE).all();
+  const total = (await getDb().select({ value: count() }).from(appointments)
+    .innerJoin(clients, eq(clients.id, appointments.clientId)).where(where).get())?.value ?? 0;
   return { rows, total };
 }
 
 /** Rendez-vous d'un mois, débordement des semaines compris, groupés par jour. */
-export function calendarAppointments(viewer: Viewer, month: string, agencyId?: number) {
-  const rows = baseQuery().where(and(
+export async function calendarAppointments(viewer: Viewer, month: string, agencyId?: number) {
+  const rows = await baseQuery().where(and(
     scopeTo(viewer, appointments.agencyId),
     agencyId ? eq(appointments.agencyId, agencyId) : undefined,
     inArray(appointments.status, ["to_confirm", "confirmed", "done", "missed"]),

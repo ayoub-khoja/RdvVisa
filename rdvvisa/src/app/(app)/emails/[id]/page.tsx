@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Email" };
 
 export default async function EmailPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireUser();
-  const data = getEmail(viewer, await readId(params));
+  const data = await getEmail(viewer, await readId(params));
   if (!data) notFound();
   const { email, mailbox, agency, agencyId, linked, center, suggestedIds } = data;
   const review = email.status === "review";
@@ -42,7 +42,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
         </Panel>
         {review ? (
           <Panel title="Enregistrer le rendez-vous">
-            <ResolveEmailForm emailId={email.id} clients={clientOptions(viewer, agencyId ?? undefined)} suggestedIds={suggestedIds} preselect={preselect}
+            <ResolveEmailForm emailId={email.id} clients={await clientOptions(viewer, agencyId ?? undefined)} suggestedIds={suggestedIds} preselect={preselect}
               slot={{ date: email.foundDate ?? undefined, time: email.foundTime ?? undefined, center: center ?? undefined }} />
           </Panel>
         ) : (

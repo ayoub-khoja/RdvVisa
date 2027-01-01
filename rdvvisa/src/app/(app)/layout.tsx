@@ -11,7 +11,7 @@ import { getCounters } from "@/server/modules/dashboard/service";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const viewer = await requireUser();
   if (viewer.mustChangePassword) redirect("/nouveau-mot-de-passe");
-  const counters = getCounters(viewer);
+  const counters = await getCounters(viewer);
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">Aller au contenu</a>

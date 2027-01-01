@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Échéance" };
 
 export default async function ChargePage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireUser();
-  const charge = getCharge(viewer, await readId(params));
+  const charge = await getCharge(viewer, await readId(params));
   if (!charge) notFound();
   const isAdmin = viewer.role === "admin";
   const remaining = charge.cancelled ? 0 : charge.amount - charge.paid;

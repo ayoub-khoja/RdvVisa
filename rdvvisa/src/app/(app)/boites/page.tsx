@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "Boîtes email" };
 
 export default async function MailboxesPage() {
   await requireAdmin();
-  const agencies = agencyOptions();
-  const rows = listMailboxes();
+  const agencies = await agencyOptions();
+  const rows = await listMailboxes();
   return (
     <>
       <PageHeader title="Boîtes email" description="Les adresses inscrites sur TLScontact. RdvVisa n'a pas besoin de leurs mots de passe : chacune transfère ses emails vers la boîte centrale.">

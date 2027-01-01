@@ -7,12 +7,15 @@ import { TextField } from "@/components/ui/fields";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/server/auth/session";
+import { isOnline } from "@/server/env";
 import { removeDemoAction } from "@/server/modules/demo/actions";
 import { demoStatus } from "@/server/modules/demo/service";
 import { connectMailAction, disconnectMailAction, syncMailAction } from "@/server/modules/mail/actions";
 import { getMailStatus } from "@/server/modules/mail/sync";
 
 export const metadata: Metadata = { title: "Réglages" };
+/** Lire la boîte centrale peut durer. */
+export const maxDuration = 60;
 
 export default async function SettingsPage() {
   const viewer = await requireUser();
@@ -28,9 +31,9 @@ export default async function SettingsPage() {
           {isAdmin && (
             <Panel title="Données">
               <div className="grid justify-items-start gap-3">
-                <p>Téléchargez une copie complète de la base. Faites-le régulièrement : les données sont seulement sur ce PC.</p>
+                <p>Téléchargez une copie complète de la base. Faites-le régulièrement{isOnline() ? " et gardez-la dans un endroit sûr." : " : les données sont seulement sur ce PC."}</p>
                 <a href="/api/sauvegarde" download className={buttonClass({ variant: "secondary" })}>Télécharger une sauvegarde</a>
-                {demoStatus().present && (
+                {(await demoStatus()).present && (
                   <ActionButton action={removeDemoAction} variant="danger" confirm="Supprimer les agences d'exemple et toutes leurs données ? Vos vraies agences ne sont pas touchées.">Supprimer les données d&apos;exemple</ActionButton>
                 )}
               </div>
@@ -42,13 +45,13 @@ export default async function SettingsPage() {
   );
 }
 
-function CentralMailbox() {
-  const mail = getMailStatus();
+async function CentralMailbox() {
+  const mail = await getMailStatus();
   if (mail) {
     return (
       <Panel title="Boîte centrale">
         <div className="grid gap-3">
-          <p><span className="font-semibold break-all">{mail.username}</span> est connectée. RdvVisa la lit toutes les 2 minutes, sans rien y modifier.</p>
+          <p><span className="font-semibold break-all">{mail.username}</span> est connectée. {isOnline() ? "RdvVisa la lit quand quelqu'un a le site ouvert, et une fois chaque matin." : "RdvVisa la lit toutes les 2 minutes."} Rien n&apos;y est modifié.</p>
           <p className="text-ink-soft">{mail.lastSyncAt ? `Dernière lecture réussie le ${formatDateTime(mail.lastSyncAt)}.` : "Pas encore lue."}</p>
           {mail.lastError && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-danger">{mail.lastError}</p>}
           <div className="flex flex-wrap gap-2">
@@ -61,7 +64,7 @@ function CentralMailbox() {
   }
   return (
     <Panel title="Boîte centrale">
-      <p className="mb-4 text-ink-soft">La boîte unique vers laquelle toutes les autres transfèrent leurs emails TLScontact. Son mot de passe est chiffré sur ce PC.</p>
+      <p className="mb-4 text-ink-soft">La boîte unique vers laquelle toutes les autres transfèrent leurs emails TLScontact. Son mot de passe est enregistré chiffré.</p>
       <ActionForm action={connectMailAction}>
         <TextField label="Adresse email" name="username" type="email" autoComplete="off" />
         <TextField label="Mot de passe d'application" name="password" type="password" autoComplete="off" hint="Avec Gmail, ce n'est pas votre mot de passe habituel : créez un « mot de passe d'application » dans votre compte Google." />

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { useToast } from "@/components/ui/toaster";
 import type { Counters } from "@/server/modules/dashboard/service";
 
-const INTERVAL_MS = 30_000;
+const INTERVAL_MS = 60_000;
 
 /** Surveille les nouveaux rendez-vous et prévient, même si l'onglet est en arrière-plan. */
 export function LiveUpdates({ counters }: { counters: Counters }) {

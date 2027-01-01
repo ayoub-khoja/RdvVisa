@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Fiche client" };
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireUser();
-  const data = getClient(viewer, await readId(params));
+  const data = await getClient(viewer, await readId(params));
   if (!data) notFound();
   const { client, agency, mailbox, history } = data;
   const closed = client.status === "closed";
@@ -37,7 +37,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <Link href="/clients" className="mb-3 inline-block font-medium text-brand-700 hover:underline">Tous les clients</Link>
       <PageHeader title={client.fullName} description={<Badge {...CLIENT_STATUS[client.status]} />}>
         <ActionButton action={closeClientAction} fields={{ id: client.id, closed: String(!closed) }} variant="secondary">{closed ? "Rouvrir le dossier" : "Fermer le dossier"}</ActionButton>
-        <Modal variant="secondary" trigger="Modifier" title="Modifier le client"><ClientForm client={client} mailboxes={mailboxOptions(viewer, client.agencyId)} /></Modal>
+        <Modal variant="secondary" trigger="Modifier" title="Modifier le client"><ClientForm client={client} mailboxes={await mailboxOptions(viewer, client.agencyId)} /></Modal>
         {!closed && <Modal trigger="Ajouter un rendez-vous" title={`Rendez-vous de ${client.fullName}`}><AppointmentForm clientId={client.id} /></Modal>}
       </PageHeader>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

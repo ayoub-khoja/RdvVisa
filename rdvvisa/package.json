@@ -1,6 +1,6 @@
 {
   "name": "rdvvisa",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "engines": {
     "node": ">=20.9"
@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3100",
     "build": "next build",
+    "build:vercel": "node scripts/migrate.mjs && next build",
     "start": "next start -H 127.0.0.1 -p 3100",
     "start:reseau": "next start -H 0.0.0.0 -p 3100",
     "typecheck": "next typegen && tsc --noEmit",
@@ -17,7 +18,7 @@
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^6.0.2",
-    "better-sqlite3": "^12.11.1",
+    "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.4",
     "imapflow": "^2.16.0",
     "lucide-react": "^1.98.0",
@@ -30,7 +31,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",

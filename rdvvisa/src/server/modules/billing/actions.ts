@@ -10,15 +10,15 @@ import { addPayment, cancelCharge, createCharge, createMonthlyCharges, deletePay
 export const createChargeAction = protectedAction(
   "admin",
   z.object({ agencyId: idField, label: requiredText("Libellé"), amount: moneyField, dueDate: dateField }),
-  (_viewer, input) => {
-    createCharge(input);
+  async (_viewer, input) => {
+    await createCharge(input);
     return { message: "Échéance ajoutée." };
   },
 );
 
-export const createMonthlyChargesAction = protectedAction("admin", z.object({}), () => {
+export const createMonthlyChargesAction = protectedAction("admin", z.object({}), async () => {
   const month = today().slice(0, 7);
-  const { created, payers } = createMonthlyCharges(month);
+  const { created, payers } = await createMonthlyCharges(month);
   if (!payers) return { message: "Aucune agence active n'a d'abonnement mensuel." };
   return { message: created ? `${created} abonnement(s) de ${formatMonth(month)} créé(s).` : `Les abonnements de ${formatMonth(month)} existent déjà.` };
 });
@@ -26,18 +26,18 @@ export const createMonthlyChargesAction = protectedAction("admin", z.object({}),
 export const addPaymentAction = protectedAction(
   "admin",
   z.object({ chargeId: idField, amount: moneyField, method: z.enum(keysOf(PAYMENT_METHOD)), paidOn: dateField }),
-  (_viewer, input) => {
-    addPayment(input);
+  async (_viewer, input) => {
+    await addPayment(input);
     return { message: "Paiement enregistré." };
   },
 );
 
-export const deletePaymentAction = protectedAction("admin", z.object({ id: idField }), (_viewer, { id }) => {
-  deletePayment(id);
+export const deletePaymentAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
+  await deletePayment(id);
   return { message: "Paiement supprimé." };
 });
 
-export const cancelChargeAction = protectedAction("admin", z.object({ id: idField }), (_viewer, { id }) => {
-  cancelCharge(id);
+export const cancelChargeAction = protectedAction("admin", z.object({ id: idField }), async (_viewer, { id }) => {
+  await cancelCharge(id);
   return { message: "Échéance annulée." };
 });

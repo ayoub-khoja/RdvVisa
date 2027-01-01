@@ -9,8 +9,8 @@ import { createAppointment, setAppointmentStatus } from "./service";
 export const createAppointmentAction = protectedAction(
   "user",
   z.object({ clientId: idField, date: dateField, time: timeField, center: optionalText(100) }),
-  (viewer, { clientId, ...slot }) => {
-    createAppointment(viewer, clientId, slot);
+  async (viewer, { clientId, ...slot }) => {
+    await createAppointment(viewer, clientId, slot);
     return { message: "Rendez-vous enregistré." };
   },
 );
@@ -18,8 +18,8 @@ export const createAppointmentAction = protectedAction(
 export const setAppointmentStatusAction = protectedAction(
   "user",
   z.object({ id: idField, status: z.enum(keysOf(APPOINTMENT_STATUS)) }),
-  (viewer, { id, status }) => {
-    setAppointmentStatus(viewer, id, status);
+  async (viewer, { id, status }) => {
+    await setAppointmentStatus(viewer, id, status);
     return { message: `Rendez-vous : ${APPOINTMENT_STATUS[status].label.toLowerCase()}.` };
   },
 );

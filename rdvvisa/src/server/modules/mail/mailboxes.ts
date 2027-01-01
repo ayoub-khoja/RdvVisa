@@ -25,19 +25,18 @@ export function mailboxOptions(viewer: Viewer, agencyId?: number) {
 }
 
 export function addMailboxes(agencyId: number, addresses: string[]) {
-  return getDb().transaction((tx) => {
-    if (!tx.select({ id: agencies.id }).from(agencies).where(eq(agencies.id, agencyId)).get()) throw new UserError("Agence introuvable.");
-    let created = 0;
-    for (const address of addresses) created += tx.insert(mailboxes).values({ agencyId, address }).onConflictDoNothing().run().changes;
-    return created;
+  return getDb().transaction(async (tx) => {
+    if (!await tx.select({ id: agencies.id }).from(agencies).where(eq(agencies.id, agencyId)).get()) throw new UserError("Agence introuvable.");
+    const values = addresses.map((address) => ({ agencyId, address }));
+    return (await tx.insert(mailboxes).values(values).onConflictDoNothing().run()).rowsAffected;
   });
 }
 
-export function deleteMailbox(id: number) {
-  getDb().transaction((tx) => {
-    const used = tx.select({ id: clients.id }).from(clients).where(eq(clients.mailboxId, id)).get()
-      ?? tx.select({ id: emails.id }).from(emails).where(eq(emails.mailboxId, id)).get();
+export async function deleteMailbox(id: number) {
+  await getDb().transaction(async (tx) => {
+    const used = await tx.select({ id: clients.id }).from(clients).where(eq(clients.mailboxId, id)).get()
+      ?? await tx.select({ id: emails.id }).from(emails).where(eq(emails.mailboxId, id)).get();
     if (used) throw new UserError("Cette boîte a déjà des clients ou des emails : elle ne peut pas être supprimée.");
-    tx.delete(mailboxes).where(eq(mailboxes.id, id)).run();
+    await tx.delete(mailboxes).where(eq(mailboxes.id, id)).run();
   });
 }

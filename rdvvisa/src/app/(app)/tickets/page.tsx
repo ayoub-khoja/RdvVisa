@@ -24,8 +24,8 @@ export default async function TicketsPage({ searchParams }: { searchParams: Sear
   const isAdmin = viewer.role === "admin";
   const params = await readParams(searchParams);
   const view = params.oneOf("vue", VIEWS) ?? "open";
-  const { rows, total } = listTickets(viewer, { view, page: params.page });
-  const agencies = isAdmin ? agencyOptions().filter((agency) => !agency.isInternal) : [];
+  const { rows, total } = await listTickets(viewer, { view, page: params.page });
+  const agencies = isAdmin ? (await agencyOptions()).filter((agency) => !agency.isInternal) : [];
   return (
     <>
       <PageHeader title="Tickets" description={isAdmin ? "Les demandes des agences et vos réponses." : "Une question ou un problème ? Écrivez à l'administrateur."}>
