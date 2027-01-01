@@ -13,7 +13,7 @@ import { approveRequest, findRequest, listRequests, refuseRequest, requestAgency
 import { createAgency, getAgency, listAgencies, updateAgency } from "@/server/modules/agencies/service";
 import { listAppointments, setAppointmentStatus } from "@/server/modules/appointments/service";
 import { addPayment, billingTotals, createCharge, createMonthlyCharges, getCharge, listCharges } from "@/server/modules/billing/service";
-import { getClient, importClients, listClients, updateClient } from "@/server/modules/clients/service";
+import { clientsByAgency, getClient, importClients, listClients, updateClient } from "@/server/modules/clients/service";
 import { getCounters } from "@/server/modules/dashboard/service";
 import { loadDemo, removeDemo } from "@/server/modules/demo/service";
 import { ingestEmail } from "@/server/modules/mail/ingest";
@@ -87,6 +87,17 @@ describe("vue de l'administrateur", () => {
     const row = (await listAgencies()).find(({ agency }) => agency.id === a.id)!;
     expect(row).toMatchObject({ clients: 1, mailboxes: 1, toConfirm: 1 });
     expect((await listMailboxes()).find((box) => box.agencyId === a.id)).toMatchObject({ address: a.address, clients: 1 });
+  });
+
+  it("range les clients par agence pour l'administrateur seulement", async () => {
+    await makeClient(a.viewer, "Groupe Un");
+    await makeClient(a.viewer, "Groupe Deux");
+    const last = await makeClient(b.viewer, "Groupe Trois");
+    const found = await clientsByAgency(admin, { q: "groupe" }, 1);
+    expect(found.map((group) => [group.name, group.total, group.rows.length])).toEqual([["alpha", 2, 1], ["beta", 1, 1]]);
+    expect(found[0]!.rows[0]!.fullName).toBe("Groupe Deux");
+    expect((await clientsByAgency(b.viewer, {}, 50)).flatMap((group) => group.rows.map((row) => row.agencyId)).every((id) => id === b.id)).toBe(true);
+    expect((await clientsByAgency(b.viewer, { q: "groupe" }, 5)).map((group) => group.rows.map((row) => row.id))).toEqual([[last]]);
   });
 });
 

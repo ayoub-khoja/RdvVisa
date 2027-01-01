@@ -1,22 +1,26 @@
-import { CalendarDays, CalendarPlus, MessageSquare, UserPlus } from "lucide-react";
+import { CalendarDays, CalendarPlus, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { AppointmentList } from "@/components/appointment-list";
+import { ClientForm } from "@/components/forms/client-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/page";
 import { getI18n } from "@/i18n/server";
 import type { I18n } from "@/i18n/translate";
 import { APPOINTMENT_STATUS } from "@/lib/constants";
 import { daysBetween, today } from "@/lib/dates";
+import { isThisDeviceOn } from "@/server/auth/device";
 import type { Viewer } from "@/server/auth/viewer";
 import { nextAppointments } from "@/server/modules/appointments/service";
 import { billingTotals, nextCharge } from "@/server/modules/billing/service";
 import { clientCounts, endingWaitlists, getCounters, unresolvedCount } from "@/server/modules/dashboard/service";
+import { mailboxOptions } from "@/server/modules/mail/mailboxes";
+import { isReceptionReady } from "@/server/modules/mail/reception";
 import { NotificationReminder, Urgent } from "./urgent";
-import { TodoList, Waitlists } from "./shared";
+import { FirstSteps, TodoList, Waitlists } from "./shared";
 
 const SHORTCUTS = [
-  { href: "/clients", label: "Ajouter un client", icon: UserPlus },
   { href: "/rendez-vous", label: "Ajouter un rendez-vous", icon: CalendarPlus },
   { href: "/tickets", label: "Poser une question", icon: MessageSquare },
 ] as const;
@@ -29,10 +33,13 @@ const countdown = (date: string, { t }: I18n) => {
 /** L'agence pense à son prochain client : ce rendez-vous passe avant les chiffres. */
 export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
   const { t, formatDate, formatLongDate, formatMoney } = await getI18n();
-  const [counters, clients, totals, charge, upcoming, waitlists, unresolved] = await Promise.all([
-    getCounters(viewer), clientCounts(viewer), billingTotals(viewer), nextCharge(viewer), nextAppointments(viewer, 7), endingWaitlists(viewer, 6), unresolvedCount(viewer),
+  const [counters, clients, totals, charge, upcoming, waitlists, unresolved, boxes] = await Promise.all([
+    getCounters(viewer), clientCounts(viewer), billingTotals(viewer), nextCharge(viewer), nextAppointments(viewer, 7), endingWaitlists(viewer, 6), unresolvedCount(viewer), mailboxOptions(viewer),
   ]);
   const [next, ...following] = upcoming;
+  const hasClients = Object.values(clients).some(Boolean);
+  const starting = !hasClients || !counters.latestEmail;
+  const addClient = <Modal trigger={t("Ajouter un client")} title={t("Ajouter un client")}><ClientForm mailboxes={boxes} ownAddress={isReceptionReady()} /></Modal>;
   const people = [
     { label: t("En attente"), value: clients.waiting ?? 0, href: "/clients?statut=waiting" },
     { label: t("À confirmer"), value: clients.to_confirm ?? 0, href: "/clients?statut=to_confirm" },
@@ -43,15 +50,22 @@ export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
     <>
       <PageHeader title={t("Bonjour {name}", { name: viewer.name.split(" ")[0]! })} description={t("Nous sommes {date}.", { date: formatLongDate(today()) })}>
         {SHORTCUTS.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={buttonClass({ variant: "secondary" })}><Icon size={17} aria-hidden="true" />{t(label)}</Link>)}
+        {addClient}
       </PageHeader>
-      <NotificationReminder userId={viewer.userId} />
+      {!starting && <NotificationReminder userId={viewer.userId} />}
       <Urgent viewer={viewer} />
+      {starting && (
+        <FirstSteps steps={[
+          { title: t("Ajouter votre premier client"), text: t("Il reçoit sa propre adresse email, à utiliser sur TLScontact."), href: "/clients", done: hasClients },
+          { title: t("Activer les notifications"), text: t("Soyez prévenu d'un rendez-vous à payer, même quand le site est fermé."), href: "/reglages", done: await isThisDeviceOn(viewer.userId) },
+          { title: t("Recevoir un premier email"), text: t("Copiez l'adresse dans la fiche du client et donnez-la à TLScontact. Codes et rendez-vous arrivent ici."), href: "/clients", done: counters.latestEmail > 0 },
+        ]} />
+      )}
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.7fr_1fr]">
         {next ? <NextAppointment row={next} /> : (
           <section className="rounded-2xl border border-line bg-surface">
             <EmptyState icon={CalendarDays} title={t("Aucun rendez-vous à venir")}>
-              <p className="mb-4">{t("Ajoutez vos clients : leurs rendez-vous apparaîtront ici dès qu'un email arrive.")}</p>
-              <Link href="/clients" className={buttonClass()}>{t("Ajouter un client")}</Link>
+              <p>{t("Ajoutez vos clients : leurs rendez-vous apparaîtront ici dès qu'un email arrive.")}</p>
             </EmptyState>
           </section>
         )}

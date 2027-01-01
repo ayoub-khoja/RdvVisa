@@ -26,7 +26,8 @@ export const createClientAction = protectedAction(
     const id = await createClient(viewer, agencyId, input);
     // Sans boîte choisie, le nouveau client reçoit tout de suite la sienne.
     if (!input.mailboxId && isReceptionReady()) await createClientAddress(viewer, id);
-    return { message: "{name} est ajouté.", params: { name: input.fullName } };
+    // Sa fiche s'ouvre : son adresse est à copier pour TLScontact.
+    return { message: "{name} est ajouté.", params: { name: input.fullName }, href: `/clients/${id}` };
   },
 );
 

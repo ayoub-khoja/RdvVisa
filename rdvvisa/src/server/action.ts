@@ -16,9 +16,11 @@ export type ActionState = {
   fields?: Record<string, string>;
   /** Identifiants affichés une seule fois après la création d'un compte. */
   credentials?: { email: string; password: string };
+  /** Page à ouvrir après la réussite. */
+  href?: string;
 } | null;
 
-type Result = { message: Message; params?: Params; credentials?: { email: string; password: string } };
+type Result = { message: Message; params?: Params; credentials?: { email: string; password: string }; href?: string };
 type AdminViewer = Extract<Viewer, { role: "admin" }>;
 type ViewerFor<R> = R extends "admin" ? AdminViewer : Viewer;
 
@@ -41,10 +43,10 @@ export async function runAction<S extends z.ZodType>(
     return { ok: false, message: Object.values(fields)[0] ?? t("Formulaire incomplet."), fields };
   }
   try {
-    const { message, params, credentials } = await handler(parsed.data);
+    const { message, params, credentials, href } = await handler(parsed.data);
     after(runAlerts);
     revalidatePath("/", "layout");
-    return { ok: true, message: t(message, params), credentials };
+    return { ok: true, message: t(message, params), credentials, href };
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof UserError) return { ok: false, message: t(error.text, error.params) };

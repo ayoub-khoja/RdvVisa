@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/client";
-import { isSoundBlocked, startAlarm, stopAlarm, unlockSound, watchSound } from "@/lib/alarm-sound";
+import { getTone, isSoundBlocked, setTone, startAlarm, stopAlarm, unlockSound, watchSound } from "@/lib/alarm-sound";
+import { TONES, type ToneId } from "@/lib/alarm-tones";
 import type { Alarm } from "@/server/modules/push/alerts";
 
 const MAX_SHOWN = 4;
@@ -53,21 +54,35 @@ export function AlarmDialog({ alarms, onSeen }: { alarms: Alarm[]; onSeen: () =>
   );
 }
 
-/** Essai depuis les réglages. Le clic autorise aussi le son pour la suite. */
-export function AlarmTest() {
+/** Choix et essai depuis les réglages. Le clic autorise aussi le son pour la suite. */
+export function AlarmSettings() {
   const { t } = useI18n();
   const [on, setOn] = useState(false);
+  const tone = useSyncExternalStore(watchSound, getTone, () => TONES[0].id);
   useEffect(() => stopAlarm, []);
-  const toggle = async () => {
-    if (on) stopAlarm();
-    else { await unlockSound(); startAlarm(); }
-    setOn(!on);
+  const play = async () => {
+    stopAlarm();
+    setOn(true);
+    await unlockSound();
+    startAlarm();
   };
+  const stop = () => { stopAlarm(); setOn(false); };
+  const choose = (id: ToneId) => { setTone(id); void play(); };
   return (
-    <div className="grid justify-items-start gap-3">
+    <div className="grid gap-3">
       <p>{t("Une alarme sonne sur chaque page ouverte de RdvVisa dès qu'un rendez-vous est à payer ou qu'un email est à vérifier. Elle continue jusqu'à « J'ai vu ».")}</p>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-medium">{t("Votre sonnerie sur cet appareil")}</legend>
+        {TONES.map(({ id, label, hint }) => (
+          <label key={id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2.5 hover:bg-brand-50 has-checked:border-brand-700 has-checked:bg-brand-50">
+            <input type="radio" name="sonnerie" checked={tone === id} onChange={() => choose(id)} className="size-4 shrink-0 accent-brand-700" />
+            <span><span className="block font-semibold">{t(label)}</span><span className="block text-sm text-ink-soft">{t(hint)}</span></span>
+            {on && tone === id && <BellRing size={20} aria-hidden="true" className="ms-auto shrink-0 text-brand-700 motion-safe:animate-bounce" />}
+          </label>
+        ))}
+      </fieldset>
+      <div><Button variant="secondary" onClick={() => (on ? stop() : void play())}>{on ? t("Arrêter") : t("Écouter l'alarme")}</Button></div>
       <p className="text-sm text-ink-soft">{t("Après avoir rechargé la page, cliquez une fois dessus : sans clic, le navigateur peut bloquer le son.")}</p>
-      <Button variant="secondary" onClick={() => void toggle()}>{on ? t("Arrêter") : t("Écouter l'alarme")}</Button>
     </div>
   );
 }

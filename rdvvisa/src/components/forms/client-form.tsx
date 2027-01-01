@@ -13,8 +13,8 @@ export type ClientValues = {
   waitlistedOn: string | null; mailboxId: number | null; notes: string;
 };
 
-/** `agencies` est fourni à l'administrateur seulement ; une agence travaille toujours pour elle-même. */
-export function ClientForm({ client, agencies, mailboxes }: { client?: ClientValues; agencies?: AgencyOption[]; mailboxes: MailboxOption[] }) {
+/** `ownAddress` : sans boîte choisie, le nouveau client reçoit sa propre adresse. `agencies` est fourni à l'administrateur seulement ; une agence travaille toujours pour elle-même. */
+export function ClientForm({ client, agencies, mailboxes, ownAddress = false }: { client?: ClientValues; agencies?: AgencyOption[]; mailboxes: MailboxOption[]; ownAddress?: boolean }) {
   const { t, stored } = useI18n();
   const [agencyId, setAgencyId] = useState(client?.agencyId ?? agencies?.[0]?.id);
   const boxes = agencyId ? mailboxes.filter((box) => box.agencyId === agencyId) : mailboxes;
@@ -33,8 +33,8 @@ export function ClientForm({ client, agencies, mailboxes }: { client?: ClientVal
         <TextField label={t("Type de visa")} name="visaType" defaultValue={client?.visaType} />
         <TextField label={t("Inscrit sur la liste le")} name="waitlistedOn" type="date" defaultValue={client?.waitlistedOn ?? ""} />
       </div>
-      <SelectField key={agencyId} label={t("Boîte email utilisée")} name="mailboxId" defaultValue={client?.mailboxId ?? ""}>
-        <option value="">{t("Aucune")}</option>
+      <SelectField key={agencyId} label={t("Boîte email utilisée")} hint={ownAddress ? t("Son adresse RdvVisa sert à ouvrir son compte TLScontact : ses codes et ses rendez-vous arrivent seuls.") : undefined} name="mailboxId" defaultValue={client?.mailboxId ?? ""}>
+        <option value="">{ownAddress ? t("Créer son adresse RdvVisa") : t("Aucune")}</option>
         {boxes.map((box) => <option key={box.id} value={box.id}>{box.address}</option>)}
       </SelectField>
       <TextArea label={t("Notes")} name="notes" rows={3} defaultValue={client?.notes} />

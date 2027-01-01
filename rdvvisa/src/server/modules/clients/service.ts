@@ -1,10 +1,11 @@
 import "server-only";
-import { and, count, desc, eq, getTableColumns, inArray, like, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { and, count, desc, eq, getTableColumns, inArray, like, lte, sql } from "drizzle-orm";
 import { PAGE_SIZE, type ClientStatus } from "@/lib/constants";
 import { normalize, normalizeReference } from "@/lib/text";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
-import { agencies, appointments, clients, mailboxes, slotPayments } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clientAddresses, clients, mailboxes, slotPayments } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 
 export type ClientInput = {
@@ -105,26 +106,54 @@ export function importClients(viewer: Viewer, requestedAgency: number | null, ro
 
 export type ClientFilters = { q?: string; status?: ClientStatus; agencyId?: number; page?: number };
 
-export async function listClients(viewer: Viewer, { q = "", status, agencyId, page = 1 }: ClientFilters) {
-  const db = getDb();
-  const words = normalize(q).split(" ").filter(Boolean);
-  const where = and(
+function clientFilter(viewer: Viewer, { q = "", status, agencyId }: ClientFilters) {
+  return and(
     scopeTo(viewer, clients.agencyId),
     agencyId ? eq(clients.agencyId, agencyId) : undefined,
     status ? eq(clients.status, status) : undefined,
-    ...words.map((word) => like(clients.searchText, `%${word}%`)),
+    ...normalize(q).split(" ").filter(Boolean).map((word) => like(clients.searchText, `%${word}%`)),
   );
-  const rows = await db
+}
+
+function clientRows() {
+  const own = alias(mailboxes, "own");
+  return getDb()
     .select({
-      id: clients.id, fullName: clients.fullName, phone: clients.phone, reference: clients.reference,
-      status: clients.status, waitlistedOn: clients.waitlistedOn, agency: agencies.name, mailbox: mailboxes.address,
+      id: clients.id, agencyId: clients.agencyId, fullName: clients.fullName, phone: clients.phone, reference: clients.reference,
+      status: clients.status, waitlistedOn: clients.waitlistedOn, mailbox: mailboxes.address, address: own.address,
     })
     .from(clients)
-    .innerJoin(agencies, eq(agencies.id, clients.agencyId))
     .leftJoin(mailboxes, eq(mailboxes.id, clients.mailboxId))
-    .where(where).orderBy(desc(clients.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE).all();
-  const total = (await db.select({ value: count() }).from(clients).where(where).get())?.value ?? 0;
+    .leftJoin(clientAddresses, eq(clientAddresses.clientId, clients.id))
+    .leftJoin(own, eq(own.id, clientAddresses.mailboxId));
+}
+
+export type ClientRow = Awaited<ReturnType<typeof listClients>>["rows"][number];
+
+export async function listClients(viewer: Viewer, filters: ClientFilters) {
+  const where = clientFilter(viewer, filters);
+  const rows = await clientRows().where(where).orderBy(desc(clients.id)).limit(PAGE_SIZE).offset(((filters.page ?? 1) - 1) * PAGE_SIZE).all();
+  const total = (await getDb().select({ value: count() }).from(clients).where(where).get())?.value ?? 0;
   return { rows, total };
+}
+
+/** Clients rangés par agence, pour l'administrateur : les derniers de chacune, et le total. Une agence encore vide apparaît tant que rien n'est filtré. */
+export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilters, "q" | "status">, perAgency: number) {
+  const db = getDb();
+  const where = clientFilter(viewer, filters);
+  const ranked = db.select({ id: clients.id, rank: sql<number>`row_number() over (partition by ${clients.agencyId} order by ${clients.id} desc)`.as("rank") })
+    .from(clients).where(where).as("ranked");
+  const [groups, totals, rows] = await Promise.all([
+    db.select({ id: agencies.id, name: agencies.name, logo: agencyLogos.updatedAt }).from(agencies)
+      .leftJoin(agencyLogos, eq(agencyLogos.agencyId, agencies.id))
+      .where(scopeTo(viewer, agencies.id)).orderBy(agencies.isInternal, agencies.name).all(),
+    db.select({ agencyId: clients.agencyId, value: count() }).from(clients).where(where).groupBy(clients.agencyId).all(),
+    clientRows().innerJoin(ranked, eq(ranked.id, clients.id)).where(lte(ranked.rank, perAgency)).orderBy(desc(clients.id)).all(),
+  ]);
+  const totalOf = new Map(totals.map((row) => [row.agencyId, row.value]));
+  const filtered = Boolean(filters.q || filters.status);
+  return groups.map(({ logo, ...group }) => ({ ...group, logo: logo?.getTime() ?? null, total: totalOf.get(group.id) ?? 0, rows: rows.filter((row) => row.agencyId === group.id) }))
+    .filter((group) => group.total > 0 || !filtered);
 }
 
 export async function getClient(viewer: Viewer, id: number) {

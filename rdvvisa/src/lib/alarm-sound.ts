@@ -1,8 +1,6 @@
-/** Sonnerie fabriquée par le navigateur : aucun fichier à télécharger, et une boucle sans minuterie. */
-const PATTERN = [[0, 880], [0.22, 1175], [0.44, 880], [0.66, 1175]] as const;
-const BEEP_SECONDS = 0.18;
-const LOOP_SECONDS = 1.6;
-const VOLUME = 0.6;
+import { renderTone, TONES, type ToneId } from "./alarm-tones";
+
+const TONE_KEY = "rdvvisa-sonnerie";
 
 let context: AudioContext | null = null;
 let playing: AudioBufferSourceNode | null = null;
@@ -18,20 +16,21 @@ function getAudio() {
   return context;
 }
 
+/** La sonnerie se choisit sur chaque appareil, comme celle d'un téléphone. */
+export function getTone(): ToneId {
+  const saved = localStorage.getItem(TONE_KEY);
+  return TONES.find(({ id }) => id === saved)?.id ?? TONES[0].id;
+}
+
+export function setTone(id: ToneId) {
+  localStorage.setItem(TONE_KEY, id);
+  notify();
+}
+
 function buildLoop(audio: AudioContext) {
-  const buffer = audio.createBuffer(1, Math.round(LOOP_SECONDS * audio.sampleRate), audio.sampleRate);
-  const samples = buffer.getChannelData(0);
-  for (const [start, pitch] of PATTERN) {
-    const first = Math.round(start * audio.sampleRate);
-    const length = Math.round(BEEP_SECONDS * audio.sampleRate);
-    for (let i = 0; i < length; i++) {
-      const time = i / audio.sampleRate;
-      // Montée et descente douces, pour ne pas entendre de claquement.
-      const envelope = Math.min(1, time / 0.01, (BEEP_SECONDS - time) / 0.03);
-      const tone = Math.sin(2 * Math.PI * pitch * time) + 0.35 * Math.sin(6 * Math.PI * pitch * time);
-      samples[first + i] = (tone / 1.35) * envelope * VOLUME;
-    }
-  }
+  const samples = renderTone(getTone(), audio.sampleRate);
+  const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+  buffer.copyToChannel(samples, 0);
   return buffer;
 }
 
@@ -63,7 +62,7 @@ export function stopAlarm() {
 
 export const isSoundBlocked = () => playing !== null && context?.state !== "running";
 
-/** Prévient quand le navigateur bloque ou autorise le son. */
+/** Prévient quand le navigateur bloque ou autorise le son, ou quand la sonnerie change. */
 export function watchSound(changed: () => void) {
   watchers.add(changed);
   return () => { watchers.delete(changed); };

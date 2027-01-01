@@ -1,5 +1,5 @@
 import { LogoField } from "@/components/forms/logo-field";
-import { AlarmTest } from "@/components/alarm";
+import { AlarmSettings } from "@/components/alarm";
 import { NotificationSettings } from "@/components/notifications";
 import { PasswordForm } from "@/components/password-form";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -43,7 +43,7 @@ export default async function SettingsPage() {
         )}
         <div className="grid gap-6">
           <Panel title={t("Notifications")}><NotificationSettings publicKey={await getPublicKey()} enabled={await isThisDeviceOn(viewer.userId)} /></Panel>
-          <Panel title={t("Alarme sonore")}><AlarmTest /></Panel>
+          <Panel title={t("Alarme sonore")}><AlarmSettings /></Panel>
           {isAdmin && (
             <Panel title={t("Paiement des rendez-vous")}>
               <ActionForm action={setPaymentDelayAction}>

@@ -5,7 +5,8 @@ import { addDays, today } from "@/lib/dates";
 import { POST } from "@/app/api/emails/reception/route";
 import type { Viewer } from "@/server/auth/viewer";
 import { getCounters } from "@/server/modules/dashboard/service";
-import { getClient } from "@/server/modules/clients/service";
+import { setSlotPaid, slotsToPay } from "@/server/modules/appointments/service";
+import { getClient, listClients } from "@/server/modules/clients/service";
 import { createClientAddress, getClientAddress } from "@/server/modules/mail/addresses";
 import { listMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { findCode, isAccountEmail } from "@/server/modules/mail/parser";
@@ -80,6 +81,35 @@ describe("adresse d'un client", () => {
   it("ne se mélange pas aux boîtes partagées", async () => {
     expect((await listMailboxes()).map((box) => box.address)).not.toContain(address);
     expect((await mailboxOptions(a.viewer)).map((box) => box.address)).toEqual([a.address]);
+  });
+});
+
+describe("agence autonome", () => {
+  it("fait tout le parcours seule, sans que l'autre agence ne voie rien", async () => {
+    const fr = createI18n("fr", null);
+    const mine = await makeClient(b.viewer, "Leila Autonome");
+    const own = await createClientAddress(b.viewer, mine);
+    const before = { counters: await getCounters(a.viewer), alarms: await pendingAlarms(a.viewer, fr) };
+    await takeEmail(deliver(own, "Votre code TLScontact", "Votre code de vérification TLScontact : 771122"));
+    await takeEmail(deliver(own, "Votre rendez-vous", `Rendez-vous : ${written} à 11:30`));
+
+    expect((await listClients(b.viewer, {})).rows[0]).toMatchObject({ id: mine, address: own });
+    expect((await clientEmails(b.viewer, mine, 5)).map((mail) => mail.code)).toContain("771122");
+    expect(await pendingAlarms(b.viewer, fr)).toHaveLength(1);
+    const [slot] = await slotsToPay(b.viewer, 5);
+    expect(slot).toMatchObject({ clientId: mine, time: "11:30" });
+
+    expect(await getCounters(a.viewer)).toEqual(before.counters);
+    expect(await pendingAlarms(a.viewer, fr)).toEqual(before.alarms);
+    expect((await listClients(a.viewer, { q: "Autonome" })).total).toBe(0);
+    expect((await slotsToPay(a.viewer, 50)).some((row) => row.clientId === mine)).toBe(false);
+    await expect(clientEmails(a.viewer, mine, 5)).rejects.toThrow("introuvable");
+    await expect(setSlotPaid(a.viewer, slot!.id, true)).rejects.toThrow("introuvable");
+
+    await setSlotPaid(b.viewer, slot!.id, true);
+    expect(await pendingAlarms(b.viewer, fr)).toEqual([]);
+    expect((await getClient(b.viewer, mine))!.history[0]).toMatchObject({ status: "confirmed" });
+    expect((await getClient(admin, mine))!.agency).toBe("beta");
   });
 });
 

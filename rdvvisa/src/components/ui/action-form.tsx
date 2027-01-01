@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, startTransition, useActionState, useContext, useRef, useTransition, type FormEvent, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import type { ActionState } from "@/server/action";
@@ -24,6 +25,7 @@ export function ActionForm({ action, children, className = "grid gap-4" }: { act
   const form = useRef<HTMLFormElement>(null);
   const toast = useToast();
   const modal = useModal();
+  const router = useRouter();
   // Le message part d'ici et non d'un effet : la page rafraîchie peut avoir retiré ce formulaire.
   const [state, dispatch, pending] = useActionState(async (previous: ActionState, formData: FormData) => {
     const result = await action(previous, formData);
@@ -31,6 +33,7 @@ export function ActionForm({ action, children, className = "grid gap-4" }: { act
       toast(result.message);
       form.current?.reset();
       modal?.close();
+      if (result.href) router.push(result.href);
     }
     return result;
   }, null);
