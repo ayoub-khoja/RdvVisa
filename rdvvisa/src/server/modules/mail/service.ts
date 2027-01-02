@@ -8,7 +8,7 @@ import { UserError } from "@/server/errors";
 import { registerAppointment, URGENT_MS, type Slot } from "@/server/modules/appointments/service";
 import { getOwnedClient } from "@/server/modules/clients/service";
 import { candidateClients, findClients } from "./ingest";
-import { findAccountLink, findCode, isAccountEmail, parseEmail } from "./parser";
+import { findAccountLink, findCode, findSite, isAccountEmail, parseEmail } from "./parser";
 import { toIsoDate } from "@/lib/dates";
 
 /** Un nouveau lien ou code reste affiché sur les pages ouvertes pendant ce temps. */
@@ -63,14 +63,14 @@ export async function settleAccountEmails() {
 /** Liens d'activation et codes qui viennent d'arriver, pour les pages ouvertes de l'agence. */
 export async function freshAccountEmails(viewer: Viewer) {
   if (viewer.role === "admin") return [];
-  const rows = await getDb().select({ id: emails.id, subject: emails.subject, body: emails.body, client: clients.fullName, address: mailboxes.address }).from(emails)
+  const rows = await getDb().select({ id: emails.id, subject: emails.subject, sender: emails.sender, body: emails.body, client: clients.fullName, address: mailboxes.address }).from(emails)
     .innerJoin(mailboxes, eq(mailboxes.id, emails.mailboxId))
     .leftJoin(clientAddresses, eq(clientAddresses.mailboxId, emails.mailboxId))
     .leftJoin(clients, eq(clients.id, clientAddresses.clientId))
     .where(and(eq(emails.status, "info"), gt(emails.receivedAt, new Date(Date.now() - FRESH_MS)), eq(mailboxes.agencyId, viewer.agencyId)))
     .orderBy(desc(emails.id)).limit(5).all();
-  return rows.map(({ body, client, address, ...row }) => ({ ...row, client: client ?? address, code: findCode(row.subject, body), link: findAccountLink(body), account: isAccountEmail(row.subject, body) }))
-    .filter((row) => row.account || row.code || row.link);
+  return rows.map(({ body, sender, client, address, ...row }) => ({ ...row, site: findSite(sender, row.subject, body), client: client ?? address, code: findCode(row.subject, body), link: findAccountLink(body), account: isAccountEmail(row.subject, body) }))
+    .filter((row) => row.account || row.code || row.link || row.site === "france_visas");
 }
 
 export type AccountEmail = Awaited<ReturnType<typeof freshAccountEmails>>[number];
@@ -92,7 +92,7 @@ export async function clientEmails(viewer: Viewer, clientId: number, limit: numb
   }).from(emails)
     .where(or(boxes.length ? inArray(emails.mailboxId, boxes) : undefined, ids.length ? inArray(emails.id, ids) : undefined))
     .orderBy(desc(emails.receivedAt)).limit(limit).all();
-  return rows.map(({ body, ...row }) => ({ ...row, code: row.status === "info" ? findCode(row.subject, body) : null, link: row.status === "info" ? findAccountLink(body) : null }));
+  return rows.map(({ body, ...row }) => ({ ...row, site: findSite(row.sender, row.subject, body), code: row.status === "info" ? findCode(row.subject, body) : null, link: row.status === "info" ? findAccountLink(body) : null }));
 }
 
 /** Email complet, avec les clients probables recalculés sur les données actuelles. */
@@ -107,7 +107,7 @@ export async function getEmail(viewer: Viewer, id: number) {
   const suggestions = email.status === "review"
     ? findClients(`${email.subject}\n${email.body}`, parsed.reference, email.mailboxId, row.ownerId, await candidateClients(db, row.agencyId ?? undefined)).clients
     : [];
-  return { ...row, linked, center: parsed.center, code: email.status === "info" ? findCode(email.subject, email.body) : null, link: findAccountLink(email.body), suggestedIds: suggestions.map((client) => client.id) };
+  return { ...row, linked, center: parsed.center, code: email.status === "info" ? findCode(email.subject, email.body) : null, link: findAccountLink(email.body), site: findSite(email.sender, email.subject, email.body), suggestedIds: suggestions.map((client) => client.id) };
 }
 
 export async function resolveEmail(viewer: Viewer, id: number, clientIds: number[], slot: Slot) {

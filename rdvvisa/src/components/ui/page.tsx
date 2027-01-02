@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { getI18n } from "@/i18n/server";
 import { PAGE_SIZE } from "@/lib/constants";
 import { buttonClass } from "./button";
@@ -41,6 +41,8 @@ export function EmptyState({ title, icon: Icon, children }: { title: string; ico
   );
 }
 
+export { Tabs } from "./tabs";
+
 export type Query = Record<string, string | number | undefined>;
 
 export function withQuery(path: string, query: Query) {
@@ -48,19 +50,6 @@ export function withQuery(path: string, query: Query) {
   for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
   const text = params.toString();
   return text ? `${path}?${text}` : path;
-}
-
-export function Tabs({ label, items }: { label: string; items: { href: string; label: string; active: boolean; count?: number }[] }) {
-  return (
-    <nav aria-label={label} className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-surface p-1">
-      {items.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={item.active ? "page" : undefined}
-          className={`whitespace-nowrap rounded-md px-3 py-1.5 font-medium ${item.active ? "bg-brand-700 text-white" : "text-ink-soft hover:bg-brand-50 hover:text-ink"}`}>
-          {item.label}{item.count ? ` (${item.count})` : ""}
-        </Link>
-      ))}
-    </nav>
-  );
 }
 
 export async function Pagination({ path, query, page, total }: { path: string; query: Query; page: number; total: number }) {
@@ -85,7 +74,7 @@ export async function SearchForm({ label, value, hidden = {} }: { label: string;
     <form role="search" className="flex min-w-0 flex-[1_1_18rem] gap-2 sm:max-w-md">
       {Object.entries(hidden).map(([name, content]) => content === undefined ? null : <input key={name} type="hidden" name={name} value={content} />)}
       <input type="search" name="q" defaultValue={value} aria-label={label} placeholder={label}
-        className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-base sm:text-[0.9375rem]" />
+        className="h-11 min-w-0 flex-1 lg:h-10 rounded-lg border border-line bg-surface px-3 text-base sm:text-[0.9375rem]" />
       <button type="submit" className={buttonClass({ variant: "secondary" })}>{t("Chercher")}</button>
     </form>
   );
@@ -109,11 +98,12 @@ export function Figures({ items }: { items: Figure[] }) {
   );
 }
 
-/** Tableau qui défile horizontalement dans son cadre sur petit écran. */
+/** Tableau. Quand la place manque, chaque ligne devient une carte : son titre, puis ses valeurs avec leur nom (voir `.stack` dans globals.css). */
 export async function Table({ head, children }: { head: string[]; children: ReactNode }) {
   const { t } = await getI18n();
+  const labels = Object.fromEntries(head.map((label, index) => [`--col-${index + 1}`, JSON.stringify(label)]));
   return (
-    <div className="relative overflow-x-auto">
+    <div className="stack relative overflow-x-auto" style={labels as CSSProperties}>
       <table className="w-full text-start">
         <thead className="border-b border-line bg-canvas/60 text-sm text-ink-soft">
           <tr>{head.map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-2.5 text-start font-medium">{label || <span className="sr-only">{t("Actions")}</span>}</th>)}</tr>

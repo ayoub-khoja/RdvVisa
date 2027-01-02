@@ -9,7 +9,7 @@ import { getDb } from "@/server/db";
 import { agencies, users } from "@/server/db/schema";
 import { addPayment, createCharge } from "@/server/modules/billing/service";
 import { createSubscriptionCharges } from "@/server/modules/billing/plans";
-import { createClient } from "@/server/modules/clients/service";
+import { createClient, setClientStep } from "@/server/modules/clients/service";
 import { ingestEmail } from "@/server/modules/mail/ingest";
 import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { createTicket } from "@/server/modules/tickets/service";
@@ -43,11 +43,12 @@ export async function loadDemo() {
     for (const [position, fullName] of NAMES.slice(index * 6, index * 6 + 6).entries()) {
       const reference = `EXEMPLE${index + 1}${String(position + 1).padStart(3, "0")}`;
       const box = boxes[position % boxes.length]!;
-      await createClient(viewer, null, {
+      const clientId = await createClient(viewer, null, {
         fullName, reference, phone: `00 000 1${index}${position}`, mailboxId: box.id, notes: "",
         visaType: ["Tourisme", "Visite familiale", "Professionnel"][position % 3]!,
         waitlistedOn: addDays(now, [-12, -20, -54, -33, -5, -61][position]!),
       });
+      if (position !== 2) await setClientStep(viewer, clientId, position === 5 ? "tls" : "ready");
       const day = addDays(now, 4 + index * 3 + position * 5);
       const send = (subject: string, body: string) => ingestEmail({
         messageId: `demo-${randomUUID()}`, sender: "exemple@tlscontact.com", recipients: [box.address], subject, body, receivedAt: new Date(Date.now() - [25, 100, 0, 140, 40, 0][position]! * 60_000),
@@ -86,6 +87,7 @@ export const DEMO_REMOVAL = [
   `DELETE FROM payments WHERE charge_id IN (SELECT id FROM charges WHERE agency_id IN ${DEMO})`,
   `DELETE FROM appointments WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM mailbox_access WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
+  `DELETE FROM client_steps WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM client_addresses WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM emails WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
   `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE agency_id IN ${DEMO})`,

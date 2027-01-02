@@ -35,6 +35,19 @@ L'ancien dossier n'est pas modifié. Supprimez-le seulement après avoir vérifi
 3. **Boîtes email > Connecter une boîte**, dans l'espace de l'agence : une fois par boîte déjà utilisée sur TLScontact (étapes dans **MISE-EN-LIGNE.md**).
    Pour un nouveau client, créez plutôt son adresse RdvVisa dans sa fiche.
 
+## Les étapes d'un client
+
+1. **Client ajouté** : il reçoit son adresse RdvVisa.
+2. **Compte France-Visas** : l'agence le crée avec cette adresse. L'email de vérification arrive dans la fiche.
+3. **Compte TLScontact** : même chose.
+4. **En attente de RDV** : l'alarme sonne quand TLScontact donne un rendez-vous à payer.
+
+Dans la fiche, **Compte vérifié** passe à l'étape suivante. Un client importé avec une référence ou une date d'inscription commence à l'étape 4.
+L'étape sert seulement au suivi : un rendez-vous reçu sonne toujours, quelle que soit l'étape.
+Un email France-Visas n'est jamais une alarme. Son vrai texte n'a pas encore été vu : il est reconnu par son expéditeur (`.gouv.fr`).
+
+Dans la liste, l'œil ouvre la fiche, le crayon la modifie et la poubelle supprime le client après confirmation, avec ses rendez-vous, son adresse et ses emails.
+
 ## Comment un email devient un rendez-vous
 
 1. La boîte ou l'adresse qui a reçu l'email donne l'agence.

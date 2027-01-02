@@ -67,7 +67,26 @@
   button, [role="button"], summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
-  dialog::backdrop { background: rgb(6 37 31 / 0.5); }
+  dialog::backdrop { background: rgb(10 20 35 / 0.55); }
+}
+
+/* Tableau dans un cadre étroit : une carte par ligne. Le nom de chaque colonne vient de Table. */
+.stack { container-type: inline-size; }
+@container (max-width: 54rem) {
+  .stack > table, .stack tbody { display: block; }
+  .stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack tbody > tr { display: grid; gap: 0.5rem 2.5rem; padding: 1rem 1.25rem; }
+  .stack tbody > tr > td { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; min-width: 0; padding: 0; text-align: end; overflow-wrap: anywhere; }
+  .stack tbody > tr > td::before { flex-shrink: 0; color: var(--color-ink-soft); text-align: start; }
+  .stack tbody > tr > td:first-child { grid-column: 1 / -1; justify-content: flex-start; text-align: start; font-size: 1.0625rem; }
+  .stack tbody > tr > td:nth-child(2)::before { content: var(--col-2); }
+  .stack tbody > tr > td:nth-child(3)::before { content: var(--col-3); }
+  .stack tbody > tr > td:nth-child(4)::before { content: var(--col-4); }
+  .stack tbody > tr > td:nth-child(5)::before { content: var(--col-5); }
+  .stack tbody > tr > td:nth-child(6)::before { content: var(--col-6); }
+}
+@container (min-width: 36rem) and (max-width: 54rem) {
+  .stack tbody > tr { grid-template-columns: 1fr 1fr; }
 }
 
 /* Arabe : lettres liées, donc jamais resserrées, et lignes plus hautes pour les points et les signes. */

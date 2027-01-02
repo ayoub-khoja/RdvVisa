@@ -32,7 +32,7 @@ export async function AdminDashboard({ viewer }: { viewer: Viewer }) {
         { label: t("Encaissé ce mois"), value: formatMoney(totals.received), href: "/abonnement?vue=paid" },
         { label: t("Reste à encaisser"), value: formatMoney(totals.due), href: "/abonnement" },
         ...(totals.late > 0 ? [{ label: t("En retard"), value: formatMoney(totals.late), href: "/abonnement?vue=late", alert: true }] : []),
-        { label: t("Clients en attente"), value: clients.waiting ?? 0, href: "/clients?statut=waiting" },
+        { label: t("Clients en attente"), value: clients.waiting ?? 0, href: "/clients" },
         { label: t("Rendez-vous confirmés"), value: clients.confirmed ?? 0, href: "/clients?statut=confirmed" },
       ]} />
       <TodoList counters={{ ...counters, toConfirm: 0 }} unresolved={0} />

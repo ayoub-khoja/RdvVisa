@@ -2,17 +2,19 @@ import { ArrowRight, CircleCheck, Circle } from "lucide-react";
 import Link from "next/link";
 import { Panel } from "@/components/ui/page";
 import { getI18n } from "@/i18n/server";
-import { WAITLIST_DAYS } from "@/lib/constants";
+import { WAITLIST_DAYS, type ClientStep } from "@/lib/constants";
 import { addDays, daysBetween, today } from "@/lib/dates";
 import type { Counters, endingWaitlists } from "@/server/modules/dashboard/service";
 
 /** Ce qui attend une décision. Absent quand tout est à jour. */
-export async function TodoList({ counters, unresolved }: { counters: Counters; unresolved: number }) {
+export async function TodoList({ counters, unresolved, steps = {} }: { counters: Counters; unresolved: number; steps?: Partial<Record<ClientStep, number>> }) {
   const { t } = await getI18n();
   const items = [
     { value: counters.requests, label: counters.requests > 1 ? t("agences à valider") : t("agence à valider"), href: "/agences" },
     { value: counters.toConfirm, label: t("rendez-vous à confirmer"), href: "/rendez-vous" },
     { value: counters.emails, label: t("emails à vérifier"), href: "/emails" },
+    { value: steps.france_visas ?? 0, label: t("comptes France-Visas à créer"), href: "/clients?statut=france_visas" },
+    { value: steps.tls ?? 0, label: t("comptes TLScontact à créer"), href: "/clients?statut=tls" },
     { value: counters.silentBoxes, label: t("boîtes email à reconnecter"), href: "/boites" },
     { value: unresolved, label: t("rendez-vous passés sans résultat"), href: "/rendez-vous?vue=past" },
     { value: counters.tickets, label: t("tickets qui attendent votre réponse"), href: "/tickets" },

@@ -1,12 +1,12 @@
 import "server-only";
 import { and, asc, count, desc, eq, inArray, lt, lte, ne, sql } from "drizzle-orm";
-import { WAITLIST_ALERT_DAYS, WAITLIST_DAYS, type ClientStatus } from "@/lib/constants";
+import { WAITLIST_ALERT_DAYS, WAITLIST_DAYS, type ClientStatus, type ClientStep } from "@/lib/constants";
 import { addDays, today } from "@/lib/dates";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
 import { awaitsPayment } from "@/server/modules/appointments/service";
 import { isSilent } from "@/server/modules/mail/silent";
-import { agencies, agencyRequests, appointments, clients, emails, mailboxAccess, mailboxes, slotPayments, tickets } from "@/server/db/schema";
+import { agencies, agencyRequests, appointments, clientSteps, clients, emails, mailboxAccess, mailboxes, slotPayments, tickets } from "@/server/db/schema";
 
 /** Compteurs du menu et des alertes. Appelé à chaque page : uniquement des index. Les emails et les boîtes ne concernent que les agences. */
 export async function getCounters(viewer: Viewer) {
@@ -39,6 +39,14 @@ export async function clientCounts(viewer: Viewer) {
   const rows = await getDb().select({ status: clients.status, value: count() }).from(clients)
     .where(scopeTo(viewer, clients.agencyId)).groupBy(clients.status).all();
   return Object.fromEntries(rows.map((row) => [row.status, row.value])) as Partial<Record<ClientStatus, number>>;
+}
+
+/** Clients sans rendez-vous, comptés par étape. */
+export async function stepCounts(viewer: Viewer) {
+  const step = sql<ClientStep>`coalesce(${clientSteps.step}, 'france_visas')`;
+  const rows = await getDb().select({ step, value: count() }).from(clients).leftJoin(clientSteps, eq(clientSteps.clientId, clients.id))
+    .where(and(eq(clients.status, "waiting"), scopeTo(viewer, clients.agencyId))).groupBy(step).all();
+  return Object.fromEntries(rows.map((row) => [row.step, row.value])) as Partial<Record<ClientStep, number>>;
 }
 
 /** Clients encore sans rendez-vous alors que le délai d'attribution se termine ou est dépassé. */

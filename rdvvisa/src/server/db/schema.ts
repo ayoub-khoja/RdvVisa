@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
-  APPOINTMENT_STATUS, CLIENT_STATUS, EMAIL_STATUS, PAYMENT_METHOD, PLAN, REVIEW_REASON, TICKET_PRIORITY, TICKET_STATUS,
+  APPOINTMENT_STATUS, CLIENT_STATUS, CLIENT_STEP, EMAIL_STATUS, PAYMENT_METHOD, PLAN, REVIEW_REASON, TICKET_PRIORITY, TICKET_STATUS,
   keysOf,
 } from "@/lib/constants";
 
@@ -102,6 +102,12 @@ export const clientAddresses = sqliteTable("client_addresses", {
   mailboxId: integer("mailbox_id").primaryKey().references(() => mailboxes.id, { onDelete: "cascade" }),
   clientId: integer("client_id").notNull().unique().references(() => clients.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
+});
+
+/** Étape d'un client avant son rendez-vous. Absente : son compte France-Visas reste à créer. */
+export const clientSteps = sqliteTable("client_steps", {
+  clientId: integer("client_id").primaryKey().references(() => clients.id, { onDelete: "cascade" }),
+  step: text("step", { enum: keysOf(CLIENT_STEP) }).notNull(),
 });
 
 /** Emails déjà pris chez Resend, même ceux qui ne sont pas gardés : aucun n'est téléchargé deux fois. */

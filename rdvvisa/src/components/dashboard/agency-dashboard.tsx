@@ -14,7 +14,7 @@ import { isThisDeviceOn } from "@/server/auth/device";
 import type { Viewer } from "@/server/auth/viewer";
 import { nextAppointments } from "@/server/modules/appointments/service";
 import { billingTotals, nextCharge } from "@/server/modules/billing/service";
-import { clientCounts, endingWaitlists, getCounters, unresolvedCount } from "@/server/modules/dashboard/service";
+import { clientCounts, endingWaitlists, getCounters, stepCounts, unresolvedCount } from "@/server/modules/dashboard/service";
 import { mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { isReceptionReady } from "@/server/modules/mail/reception";
 import { NotificationReminder, Urgent } from "./urgent";
@@ -33,15 +33,15 @@ const countdown = (date: string, { t }: I18n) => {
 /** L'agence pense à son prochain client : ce rendez-vous passe avant les chiffres. */
 export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
   const { t, formatDate, formatLongDate, formatMoney } = await getI18n();
-  const [counters, clients, totals, charge, upcoming, waitlists, unresolved, boxes] = await Promise.all([
-    getCounters(viewer), clientCounts(viewer), billingTotals(viewer), nextCharge(viewer), nextAppointments(viewer, 7), endingWaitlists(viewer, 6), unresolvedCount(viewer), mailboxOptions(viewer),
+  const [counters, clients, totals, charge, upcoming, waitlists, unresolved, boxes, steps] = await Promise.all([
+    getCounters(viewer), clientCounts(viewer), billingTotals(viewer), nextCharge(viewer), nextAppointments(viewer, 7), endingWaitlists(viewer, 6), unresolvedCount(viewer), mailboxOptions(viewer), stepCounts(viewer),
   ]);
   const [next, ...following] = upcoming;
   const hasClients = Object.values(clients).some(Boolean);
   const starting = !hasClients || !counters.latestEmail;
   const addClient = <Modal trigger={t("Ajouter un client")} title={t("Ajouter un client")}><ClientForm mailboxes={boxes} ownAddress={isReceptionReady()} /></Modal>;
   const people = [
-    { label: t("En attente"), value: clients.waiting ?? 0, href: "/clients?statut=waiting" },
+    { label: t("En attente de RDV"), value: steps.ready ?? 0, href: "/clients?statut=ready" },
     { label: t("À confirmer"), value: clients.to_confirm ?? 0, href: "/clients?statut=to_confirm" },
     { label: t("Confirmés"), value: clients.confirmed ?? 0, href: "/clients?statut=confirmed" },
   ];
@@ -56,9 +56,9 @@ export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
       <Urgent viewer={viewer} />
       {starting && (
         <FirstSteps steps={[
-          { title: t("Ajouter votre premier client"), text: t("Il reçoit sa propre adresse email, à utiliser sur TLScontact."), href: "/clients", done: hasClients },
+          { title: t("Ajouter votre premier client"), text: t("Il reçoit sa propre adresse email, à utiliser sur France-Visas et TLScontact."), href: "/clients", done: hasClients },
           { title: t("Activer les notifications"), text: t("Soyez prévenu d'un rendez-vous à payer, même quand le site est fermé."), href: "/reglages", done: await isThisDeviceOn(viewer.userId) },
-          { title: t("Recevoir un premier email"), text: t("Copiez l'adresse dans la fiche du client et donnez-la à TLScontact. Codes et rendez-vous arrivent ici."), href: "/clients", done: counters.latestEmail > 0 },
+          { title: t("Recevoir un premier email"), text: t("Copiez l'adresse dans la fiche du client et donnez-la à France-Visas puis à TLScontact. Codes et rendez-vous arrivent ici."), href: "/clients", done: counters.latestEmail > 0 },
         ]} />
       )}
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.7fr_1fr]">
@@ -93,7 +93,7 @@ export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
         </div>
       </div>
 
-      <TodoList counters={counters} unresolved={unresolved} />
+      <TodoList counters={counters} unresolved={unresolved} steps={steps} />
       <div className="grid gap-6">
         {following.length > 0 && (
           <Panel title={t("Les rendez-vous suivants")} flush action={<Link href="/rendez-vous?vue=calendrier" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("Voir le calendrier")}</Link>}>

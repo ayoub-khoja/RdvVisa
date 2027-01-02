@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { getI18n, pageTitle } from "@/i18n/server";
-import { EMAIL_STATUS, REVIEW_REASON } from "@/lib/constants";
+import { ACCOUNT_SITES, EMAIL_STATUS, REVIEW_REASON } from "@/lib/constants";
 import { readId } from "@/lib/params";
 import { requireUser } from "@/server/auth/session";
 import { clientOptions } from "@/server/modules/clients/service";
@@ -23,7 +23,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
   const viewer = await requireUser();
   const data = await getEmail(viewer, await readId(params));
   if (!data) notFound();
-  const { email, mailbox, agency, agencyId, linked, center, code, link, ownerId, owner, suggestedIds } = data;
+  const { email, mailbox, agency, agencyId, linked, center, code, link, site, ownerId, owner, suggestedIds } = data;
   const review = email.status === "review";
   // Un seul client probable et aucune autre alerte : il est coché d'avance.
   const preselect = suggestedIds.length === 1 && email.reason !== "cancellation";
@@ -43,7 +43,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
               <CopyButton text={code} label={t("Copier le code")} done={t("Code copié.")} />
             </div>
           )}
-          {link && <p className="mb-4"><a href={link} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass()}><ExternalLink size={17} aria-hidden="true" />{t("Ouvrir le lien TLScontact")}</a></p>}
+          {link && <p className="mb-4"><a href={link} target="_blank" rel="noopener noreferrer nofollow" className={buttonClass()}><ExternalLink size={17} aria-hidden="true" />{site ? t("Ouvrir le lien {site}", { site: ACCOUNT_SITES[site].name }) : t("Ouvrir le lien")}</a></p>}
           <dl className="mb-4 grid gap-1 text-sm text-ink-soft">
             <div><dt className="inline">{t("De :")}{" "}</dt><dd className="inline break-all">{email.sender}</dd></div>
             {ownerId && <div><dt className="inline">{t("Client :")}{" "}</dt><dd className="inline"><Link href={`/clients/${ownerId}`} className="font-semibold text-brand-700 hover:underline">{owner}</Link></dd></div>}

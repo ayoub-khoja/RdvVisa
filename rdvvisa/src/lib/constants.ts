@@ -19,6 +19,19 @@ export const CLIENT_STATUS = {
   closed: { label: "Dossier fermé", tone: "muted" },
 } as const;
 
+/** Où en est un client sans rendez-vous. Affichée à la place de « En attente ». */
+export const CLIENT_STEP = {
+  france_visas: { label: "France-Visas à créer", tone: "warning" },
+  tls: { label: "TLScontact à créer", tone: "info" },
+  ready: { label: "En attente de RDV", tone: "neutral" },
+} as const;
+
+/** Sites où l'agence ouvre les deux comptes d'un client. */
+export const ACCOUNT_SITES = {
+  france_visas: { name: "France-Visas", url: "https://france-visas.gouv.fr/" },
+  tls: { name: "TLScontact", url: "https://visas-fr.tlscontact.com/" },
+} as const;
+
 export const APPOINTMENT_STATUS = {
   to_confirm: { label: "À confirmer", tone: "warning" },
   confirmed: { label: "Confirmé", tone: "success" },
@@ -79,6 +92,8 @@ export const REVIEW_REASON = {
 } as const;
 
 export type ClientStatus = keyof typeof CLIENT_STATUS;
+export type ClientStep = keyof typeof CLIENT_STEP;
+export type AccountSite = keyof typeof ACCOUNT_SITES;
 export type AppointmentStatus = keyof typeof APPOINTMENT_STATUS;
 export type ChargeStatus = keyof typeof CHARGE_STATUS;
 export type TicketStatus = keyof typeof TICKET_STATUS;
@@ -88,6 +103,9 @@ export type Plan = keyof typeof PLAN;
 export type PaymentMethod = keyof typeof PAYMENT_METHOD;
 export type ReviewReason = keyof typeof REVIEW_REASON;
 export type Tone = "neutral" | "warning" | "success" | "info" | "danger" | "muted";
+
+/** Statut affiché d'un client : son étape tant qu'il attend, puis son rendez-vous. */
+export const clientBadge = ({ status, step }: { status: ClientStatus; step: ClientStep | null }) => (status === "waiting" ? CLIENT_STEP[step ?? "france_visas"] : CLIENT_STATUS[status]);
 
 /** Clés typées d'un dictionnaire, au format attendu par Drizzle et Zod. */
 export function keysOf<K extends string>(record: Record<K, unknown>) {

@@ -45,7 +45,7 @@ function ClientPicker({ clients, suggestedIds, preselect }: { clients: Option[];
     <fieldset className="grid gap-2">
       <legend className="mb-1.5 font-medium">{t("Client concerné")}</legend>
       <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("Chercher un client")} placeholder={t("Chercher un client")}
-        className="h-10 rounded-lg border border-line px-3 text-base sm:text-[0.9375rem]" />
+        className="h-11 lg:h-10 rounded-lg border border-line px-3 text-base sm:text-[0.9375rem]" />
       <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-lg border border-line">
         {visible.map((client) => (
           <li key={client.id}>

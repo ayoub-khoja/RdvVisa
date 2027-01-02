@@ -1,11 +1,11 @@
 import "server-only";
 import { alias } from "drizzle-orm/sqlite-core";
 import { and, count, desc, eq, getTableColumns, inArray, like, lte, sql } from "drizzle-orm";
-import { PAGE_SIZE, type ClientStatus } from "@/lib/constants";
+import { PAGE_SIZE, type ClientStatus, type ClientStep } from "@/lib/constants";
 import { normalize, normalizeReference } from "@/lib/text";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
-import { agencies, agencyLogos, appointments, clientAddresses, clients, mailboxes, slotPayments } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clientAddresses, clientSteps, clients, emails, mailboxes, slotPayments } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 
 export type ClientInput = {
@@ -55,6 +55,35 @@ export async function updateClient(viewer: Viewer, id: number, input: ClientInpu
   await db.update(clients).set({ ...input, searchText: searchText(input) }).where(eq(clients.id, id)).run();
 }
 
+export async function setClientStep(viewer: Viewer, id: number, step: ClientStep) {
+  const db = getDb();
+  await getOwnedClient(db, viewer, id);
+  await db.insert(clientSteps).values({ clientId: id, step }).onConflictDoUpdate({ target: clientSteps.clientId, set: { step } }).run();
+}
+
+/**
+ * Supprime un client, ses rendez-vous, et sa propre adresse avec les emails reçus dessus. Une boîte partagée reste.
+ * Chaque table est citée : certaines bases Turso n'appliquent pas « ON DELETE CASCADE ».
+ */
+export function deleteClient(viewer: Viewer, id: number) {
+  return getDb().transaction(async (tx) => {
+    const { fullName } = await getOwnedClient(tx, viewer, id);
+    const own = await tx.select({ id: clientAddresses.mailboxId }).from(clientAddresses).where(eq(clientAddresses.clientId, id)).get();
+    await tx.delete(slotPayments).where(inArray(slotPayments.appointmentId, tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.clientId, id)))).run();
+    await tx.delete(appointments).where(eq(appointments.clientId, id)).run();
+    await tx.delete(clientSteps).where(eq(clientSteps.clientId, id)).run();
+    if (own) {
+      await tx.delete(clientAddresses).where(eq(clientAddresses.clientId, id)).run();
+      // Un email peut avoir donné aussi le rendez-vous d'un proche : ce rendez-vous reste.
+      await tx.update(appointments).set({ emailId: null }).where(inArray(appointments.emailId, tx.select({ id: emails.id }).from(emails).where(eq(emails.mailboxId, own.id)))).run();
+      await tx.delete(emails).where(eq(emails.mailboxId, own.id)).run();
+    }
+    await tx.delete(clients).where(eq(clients.id, id)).run();
+    if (own) await tx.delete(mailboxes).where(eq(mailboxes.id, own.id)).run();
+    return fullName;
+  });
+}
+
 export async function setClientClosed(viewer: Viewer, id: number, closed: boolean) {
   await getDb().transaction(async (tx) => {
     await getOwnedClient(tx, viewer, id);
@@ -99,18 +128,27 @@ export function importClients(viewer: Viewer, requestedAgency: number | null, ro
       added.push({ ...input, agencyId, searchText: searchText(input) });
     });
     // Par paquets : un aller-retour par ligne serait trop lent vers une base distante.
-    for (let start = 0; start < added.length; start += 200) await tx.insert(clients).values(added.slice(start, start + 200)).run();
+    for (let start = 0; start < added.length; start += 200) {
+      const rows = await tx.insert(clients).values(added.slice(start, start + 200)).returning({ id: clients.id, reference: clients.reference, waitlistedOn: clients.waitlistedOn }).all();
+      // Une référence ou une date d'inscription dans la liste : ces clients ont déjà leurs comptes.
+      const ready = rows.filter((row) => row.reference || row.waitlistedOn).map((row) => ({ clientId: row.id, step: "ready" as const }));
+      if (ready.length) await tx.insert(clientSteps).values(ready).run();
+    }
     return { created: added.length, skipped: rows.length - added.length };
   });
 }
 
-export type ClientFilters = { q?: string; status?: ClientStatus; agencyId?: number; page?: number };
+export type ClientFilters = { q?: string; status?: ClientStatus; step?: ClientStep; agencyId?: number; page?: number };
 
-function clientFilter(viewer: Viewer, { q = "", status, agencyId }: ClientFilters) {
+/** Clients sans rendez-vous arrivés à cette étape. */
+const atStep = (step: ClientStep) => and(eq(clients.status, "waiting"), sql`coalesce((select ${clientSteps.step} from ${clientSteps} where ${clientSteps.clientId} = ${clients.id}), 'france_visas') = ${step}`);
+
+function clientFilter(viewer: Viewer, { q = "", status, step, agencyId }: ClientFilters) {
   return and(
     scopeTo(viewer, clients.agencyId),
     agencyId ? eq(clients.agencyId, agencyId) : undefined,
     status ? eq(clients.status, status) : undefined,
+    step ? atStep(step) : undefined,
     ...normalize(q).split(" ").filter(Boolean).map((word) => like(clients.searchText, `%${word}%`)),
   );
 }
@@ -121,10 +159,12 @@ function clientRows() {
     .select({
       id: clients.id, agencyId: clients.agencyId, fullName: clients.fullName, phone: clients.phone, reference: clients.reference,
       status: clients.status, waitlistedOn: clients.waitlistedOn, mailbox: mailboxes.address, address: own.address,
+      visaType: clients.visaType, notes: clients.notes, mailboxId: clients.mailboxId, step: clientSteps.step,
     })
     .from(clients)
     .leftJoin(mailboxes, eq(mailboxes.id, clients.mailboxId))
     .leftJoin(clientAddresses, eq(clientAddresses.clientId, clients.id))
+    .leftJoin(clientSteps, eq(clientSteps.clientId, clients.id))
     .leftJoin(own, eq(own.id, clientAddresses.mailboxId));
 }
 
@@ -138,7 +178,7 @@ export async function listClients(viewer: Viewer, filters: ClientFilters) {
 }
 
 /** Clients rangés par agence, pour l'administrateur : les derniers de chacune, et le total. Une agence encore vide apparaît tant que rien n'est filtré. */
-export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilters, "q" | "status">, perAgency: number) {
+export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilters, "q" | "status" | "step">, perAgency: number) {
   const db = getDb();
   const where = clientFilter(viewer, filters);
   const ranked = db.select({ id: clients.id, rank: sql<number>`row_number() over (partition by ${clients.agencyId} order by ${clients.id} desc)`.as("rank") })
@@ -151,7 +191,7 @@ export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilter
     clientRows().innerJoin(ranked, eq(ranked.id, clients.id)).where(lte(ranked.rank, perAgency)).orderBy(desc(clients.id)).all(),
   ]);
   const totalOf = new Map(totals.map((row) => [row.agencyId, row.value]));
-  const filtered = Boolean(filters.q || filters.status);
+  const filtered = Boolean(filters.q || filters.status || filters.step);
   return groups.map(({ logo, isInternal, ...group }) => ({ ...group, hidden: isInternal || filtered, logo: logo?.getTime() ?? null, total: totalOf.get(group.id) ?? 0, rows: rows.filter((row) => row.agencyId === group.id) }))
     .filter((group) => group.total > 0 || !group.hidden);
 }
@@ -159,10 +199,11 @@ export async function clientsByAgency(viewer: Viewer, filters: Pick<ClientFilter
 export async function getClient(viewer: Viewer, id: number) {
   const db = getDb();
   const client = await db
-    .select({ client: clients, agency: agencies.name, isInternal: agencies.isInternal, mailbox: mailboxes.address })
+    .select({ client: clients, agency: agencies.name, isInternal: agencies.isInternal, mailbox: mailboxes.address, step: clientSteps.step })
     .from(clients)
     .innerJoin(agencies, eq(agencies.id, clients.agencyId))
     .leftJoin(mailboxes, eq(mailboxes.id, clients.mailboxId))
+    .leftJoin(clientSteps, eq(clientSteps.clientId, clients.id))
     .where(and(eq(clients.id, id), scopeTo(viewer, clients.agencyId))).get();
   if (!client) return null;
   const history = await db.select({ ...getTableColumns(appointments), assignedAt: slotPayments.assignedAt, paidAt: slotPayments.paidAt })

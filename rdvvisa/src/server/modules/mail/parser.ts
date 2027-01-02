@@ -1,5 +1,5 @@
 import { addDays, isValidIsoDate } from "@/lib/dates";
-import type { ReviewReason } from "@/lib/constants";
+import type { AccountSite, ReviewReason } from "@/lib/constants";
 
 /**
  * Lecture du texte d'un email de rendez-vous. Fonctions pures, sans base ni réseau.
@@ -112,8 +112,8 @@ const MAYBE_SLOT = /(creneau|slot|attribu|assign|paiement|payment|payer|liste d'
 const ACTIVATION = /(activ\w* (?:de )?(?:votre|mon|your|my) (?:compte|account)|(?:lien|code) (?:d'activation|de (?:confirmation|verification))|(?:activation|confirmation|verification) (?:link|code)|(?:verif|confirm)\w* (?:votre|your) (?:e-?mail|adresse|compte|account))/;
 /** « Vous pourrez ensuite prendre rendez-vous » : phrase d'accueil, qui n'annonce rien. */
 const BOOKING_LATER = /(prendre|prise de|reserver|book|booking|schedule) (?:(?:un|votre|an|your) )?(rendez-vous|rendez vous|rdv|appointment)/g;
-/** Lien de compte propre à TLScontact (activation, vérification de l'adresse) : un email de rendez-vous n'en contient pas. */
-const ACTIVATION_LINK = /https:\/\/(?:[\w-]+\.)*tlscontact\.com\/[^\s<>"\]]*(?:login-actions\/|activat|verify-?email|email-?verif)/i;
+/** Lien de compte propre à TLScontact ou France-Visas (activation, vérification de l'adresse) : un email de rendez-vous n'en contient pas. */
+const ACTIVATION_LINK = /https:\/\/(?:[\w-]+\.)*(?:tlscontact\.com|france-visas\.gouv\.fr)\/[^\s<>"\]]*(?:login-actions\/|activat|verify-?email|email-?verif)/i;
 /** « Pour activer votre compte, cliquez sur le lien » : la demande même de l'email, quand son lien n'est pas lisible. */
 const ACTIVATION_REQUEST = /activ(?:er|ate) (?:votre|mon|your|my) (?:compte|account)[^.!?]{0,60}(?:cliqu|click|lien|link)|(?:cliqu|click)[^.!?]{0,60}activ(?:er|ate) (?:votre|mon|your|my) (?:compte|account)/;
 /** Annonce d'un rendez-vous ou d'un paiement à faire, par opposition aux mentions générales d'un pied de page. */
@@ -150,17 +150,38 @@ export function withAccountLink(text: string, html: string) {
   return link ? `${text}\n\n${link}` : text;
 }
 
-/** Lien d'activation, s'il y en a un seul et s'il mène bien chez TLScontact : un faux email ne doit pas obtenir de bouton. */
+/** Lien d'activation, s'il y en a un seul et s'il mène bien chez TLScontact ou France-Visas : un faux email ne doit pas obtenir de bouton. */
 export function findAccountLink(body: string) {
   const links = new Set((body.match(/https:\/\/[^\s<>"\]]+/g) ?? []).map((link) => link.replace(/[).,;]+$/, "")).filter((link) => {
     if (!URL.canParse(link)) return false;
     const url = new URL(link);
-    return /(^|\.)tlscontact\.com$/.test(url.hostname) && ACCOUNT_LINK.test(url.pathname + url.search);
+    return siteOfHost(url.hostname) !== null && ACCOUNT_LINK.test(url.pathname + url.search);
   }));
   return links.size === 1 ? [...links][0]! : null;
 }
 
-/** Code à recopier sur TLScontact, s'il y en a un seul. */
+const FRANCE_VISAS = /france[\s-]?visas?/i;
+
+function siteOfHost(host: string): AccountSite | null {
+  return /(^|\.)tlscontact\.com$/i.test(host) ? "tls" : /(^|\.)france-visas\.gouv\.fr$/i.test(host) ? "france_visas" : null;
+}
+
+/** Email envoyé par France-Visas : une adresse de l'État français, qui parle de France-Visas. Il n'attribue jamais de rendez-vous. */
+export function isFromFranceVisas(sender: string, text: string) {
+  const host = sender.split("@").at(-1)!;
+  return siteOfHost(host) === "france_visas" || (/\.gouv\.fr$/i.test(host) && FRANCE_VISAS.test(text));
+}
+
+/** Site dont parle un email de compte : son expéditeur, sinon son lien, sinon son texte quand il ne cite que l'un des deux. */
+export function findSite(sender: string, subject: string, body: string): AccountSite | null {
+  const text = `${subject}\n${body}`;
+  const link = findAccountLink(body);
+  const sent = isFromFranceVisas(sender, text) ? "france_visas" : siteOfHost(sender.split("@").at(-1)!);
+  const named = [/tls\s?contact/i.test(text), FRANCE_VISAS.test(text)];
+  return sent ?? (link ? siteOfHost(new URL(link).hostname) : null) ?? (named[0] === named[1] ? null : named[0] ? "tls" : "france_visas");
+}
+
+/** Code à recopier sur le site, s'il y en a un seul. */
 export function findCode(subject: string, body: string) {
   const text = fold(`${subject}\n${body}`);
   const codes = new Set([...text.matchAll(/\b(?:code|otp)\b[^\d]{0,80}(?<![\d/.-])(\d{4,8})(?![\d/.-]\d|\d)/g)].map((match) => match[1]!));

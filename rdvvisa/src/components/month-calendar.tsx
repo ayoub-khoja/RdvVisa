@@ -15,7 +15,7 @@ export async function MonthCalendar({ month, days, query }: { month: string; day
   const link = (target: string) => withQuery("/rendez-vous", { ...query, mois: target });
   return (
     <section className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center justify-between gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <h2 className="text-lg font-semibold first-letter:uppercase">{formatMonth(month)}</h2>
         <div className="flex gap-2">
           <Link href={link(addMonths(month, -1))} aria-label={t("Mois précédent")} className={buttonClass({ variant: "secondary", size: "sm" })}><ChevronLeft size={18} className="rtl:-scale-x-100" /></Link>

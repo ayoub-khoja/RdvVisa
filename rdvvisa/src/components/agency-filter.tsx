@@ -8,7 +8,7 @@ export async function AgencyFilter({ agencies, value, hidden }: { agencies: { id
   return (
     <form className="flex min-w-0 gap-2">
       {Object.entries(hidden).map(([name, content]) => content === undefined ? null : <input key={name} type="hidden" name={name} value={content} />)}
-      <select name="agence" defaultValue={value ?? ""} aria-label={t("Filtrer par agence")} className="h-10 min-w-0 rounded-lg border border-line bg-surface px-3 text-base sm:text-[0.9375rem]">
+      <select name="agence" defaultValue={value ?? ""} aria-label={t("Filtrer par agence")} className="h-11 lg:h-10 min-w-0 rounded-lg border border-line bg-surface px-3 text-base sm:text-[0.9375rem]">
         <option value="">{t("Toutes les agences")}</option>
         {agencies.map((agency) => <option key={agency.id} value={agency.id}>{stored(agency.name)}</option>)}
       </select>

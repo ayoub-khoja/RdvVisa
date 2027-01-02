@@ -1,13 +1,14 @@
 "use server";
 
 import { z } from "zod";
+import { CLIENT_STEP, keysOf } from "@/lib/constants";
 import { isValidIsoDate } from "@/lib/dates";
 import { protectedAction } from "@/server/action";
 import { UserError } from "@/server/errors";
 import { idField, optionalDate, optionalId, optionalText, requiredText } from "@/server/fields";
 import { createClientAddress } from "@/server/modules/mail/addresses";
 import { isReceptionReady } from "@/server/modules/mail/reception";
-import { createClient, importClients, setClientClosed, updateClient } from "./service";
+import { createClient, deleteClient, importClients, setClientClosed, setClientStep, updateClient } from "./service";
 
 const clientFields = {
   fullName: requiredText("Nom complet"),
@@ -26,7 +27,7 @@ export const createClientAction = protectedAction(
     const id = await createClient(viewer, agencyId, input);
     // Sans boîte choisie, le nouveau client reçoit tout de suite la sienne.
     if (!input.mailboxId && isReceptionReady()) await createClientAddress(viewer, id);
-    // Sa fiche s'ouvre : son adresse est à copier pour TLScontact.
+    // Sa fiche s'ouvre : son adresse est à copier pour France-Visas puis TLScontact.
     return { message: "{name} est ajouté.", params: { name: input.fullName }, href: `/clients/${id}` };
   },
 );
@@ -47,6 +48,21 @@ export const closeClientAction = protectedAction(
     await setClientClosed(viewer, id, closed === "true");
     return { message: closed === "true" ? "Dossier fermé." : "Dossier rouvert." };
   },
+);
+
+export const setClientStepAction = protectedAction(
+  "user",
+  z.object({ id: idField, step: z.enum(keysOf(CLIENT_STEP)) }),
+  async (viewer, { id, step }) => {
+    await setClientStep(viewer, id, step);
+    return { message: "Étape enregistrée." };
+  },
+);
+
+export const deleteClientAction = protectedAction(
+  "user",
+  z.object({ id: idField }),
+  async (viewer, { id }) => ({ message: "{name} est supprimé.", params: { name: await deleteClient(viewer, id) } }),
 );
 
 /** Accepte 2027-01-31 et 31/01/2027. */

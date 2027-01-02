@@ -64,6 +64,13 @@
       "when": 1798848136542,
       "tag": "0008_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798890994160,
+      "tag": "0009_client_steps",
+      "breakpoints": true
     }
   ]
 }

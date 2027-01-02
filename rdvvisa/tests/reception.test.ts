@@ -11,13 +11,14 @@ import { getCounters } from "@/server/modules/dashboard/service";
 import { setSlotPaid, slotsToPay } from "@/server/modules/appointments/service";
 import { getClient, listClients } from "@/server/modules/clients/service";
 import { createClientAddress, getClientAddress } from "@/server/modules/mail/addresses";
+import { ingestEmail } from "@/server/modules/mail/ingest";
 import { listMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
 import { findAccountLink, findCode, isAccountEmail, withAccountLink } from "@/server/modules/mail/parser";
 import { catchUp, checkReception, isSignedByResend, takeEmail } from "@/server/modules/mail/reception";
 import { clientEmails, freshAccountEmails, getEmail } from "@/server/modules/mail/service";
 import { pendingAlarms } from "@/server/modules/push/alerts";
 import { createI18n } from "@/i18n/translate";
-import { makeAdmin, makeAgency, makeClient } from "./helpers";
+import { makeAdmin, makeAgency, makeClient, makeEmail } from "./helpers";
 
 vi.mock("next/server", () => ({ after: () => undefined }));
 
@@ -186,6 +187,22 @@ describe("réception par Resend", () => {
     const [mail] = await clientEmails(a.viewer, client, 1);
     expect((await getEmail(a.viewer, mail!.id))!.suggestedIds).toEqual([client, other]);
     expect((await getClient(a.viewer, other))!.history).toEqual([]);
+  });
+
+  it("reconnaît un email France-Visas et ne sonne jamais, même s'il parle de rendez-vous et de TLScontact", async () => {
+    const before = (await pendingAlarms(a.viewer, createI18n("fr", null))).length;
+    const link = "https://connect.france-visas.gouv.fr/realms/usager/login-actions/action-token?key=abc";
+    const from = "France-Visas <ne-pas-repondre@france-visas.gouv.fr>";
+    expect(await takeEmail(deliver(address, "France-Visas", `Cliquez ici : ${link}\nPrenez ensuite rendez-vous chez TLScontact avant le ${written}.`, { from }))).toBe("info");
+    expect((await freshAccountEmails(a.viewer))[0]).toMatchObject({ site: "france_visas", link });
+    expect((await clientEmails(a.viewer, client, 1))[0]).toMatchObject({ site: "france_visas", link });
+    // Dans une boîte partagée aussi, où les emails sans rapport ne sont pas gardés.
+    const shared = { ...makeEmail(a.address, "Votre compte France-Visas"), sender: "noreply@interieur.gouv.fr", subject: "Activation" };
+    expect(await ingestEmail(shared)).toBe("info");
+    expect(await ingestEmail({ ...shared, messageId: "pub-1", sender: "pub@exemple.test" })).toBe("skipped");
+    expect((await pendingAlarms(a.viewer, createI18n("fr", null))).length).toBe(before);
+    // Un vrai rendez-vous TLScontact qui cite France-Visas reste un rendez-vous.
+    expect(await takeEmail(deliver(address, "Votre rendez-vous", `Dossier France-Visas. Rendez-vous : ${written} à 09:00`))).toBe("registered");
   });
 
   it("garde un essai envoyé d'une adresse personnelle, et rien pour une adresse inconnue", async () => {

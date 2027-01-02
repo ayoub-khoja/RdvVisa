@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AppointmentActions, PaymentBadge } from "@/components/appointment-list";
 import { AppointmentForm } from "@/components/forms/appointment-form";
 import { ClientForm } from "@/components/forms/client-form";
+import { ClientSteps } from "@/components/client-steps";
 import { CopyButton } from "@/components/copy-button";
 import { MoveToAgency } from "@/components/direct-clients";
 import { ActionButton } from "@/components/ui/action-form";
@@ -13,7 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/page";
 import { ltr } from "@/i18n/rich";
 import { getI18n, pageTitle } from "@/i18n/server";
-import { APPOINTMENT_STATUS, CLIENT_STATUS, EMAIL_STATUS, WAITLIST_DAYS } from "@/lib/constants";
+import { APPOINTMENT_STATUS, EMAIL_STATUS, WAITLIST_DAYS, clientBadge } from "@/lib/constants";
 import { addDays } from "@/lib/dates";
 import { readId } from "@/lib/params";
 import { requireUser } from "@/server/auth/session";
@@ -34,7 +35,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const viewer = await requireUser();
   const data = await getClient(viewer, await readId(params));
   if (!data) notFound();
-  const { client, agency, isInternal, mailbox, history } = data;
+  const { client, agency, isInternal, mailbox, history, step } = data;
   const closed = client.status === "closed";
   const own = await getClientAddress(viewer, client.id);
   // Les emails d'une agence sont à elle : l'administrateur ne voit que ceux de ses clients directs.
@@ -50,12 +51,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <Link href="/clients" className="mb-3 inline-block font-medium text-brand-700 hover:underline">{t("Tous les clients")}</Link>
-      <PageHeader title={client.fullName} description={<Badge {...CLIENT_STATUS[client.status]} />}>
+      <PageHeader title={client.fullName} description={<Badge {...clientBadge({ status: client.status, step })} />}>
         {viewer.role === "admin" && isInternal && <MoveToAgency clientId={client.id} label={t("Confier à une agence")} />}
         <ActionButton action={closeClientAction} fields={{ id: client.id, closed: String(!closed) }} variant="secondary">{closed ? t("Rouvrir le dossier") : t("Fermer le dossier")}</ActionButton>
         <Modal variant="secondary" trigger={t("Modifier")} title={t("Modifier le client")}><ClientForm client={client} mailboxes={await mailboxOptions(viewer, client.agencyId)} /></Modal>
         {!closed && <Modal trigger={t("Ajouter un rendez-vous")} title={t("Rendez-vous de {fullName}", { fullName: client.fullName })}><AppointmentForm clientId={client.id} /></Modal>}
       </PageHeader>
+      {!closed && <ClientSteps clientId={client.id} step={step ?? "france_visas"} hasAppointment={client.status !== "waiting"} address={own?.address ?? mailbox} emails={emails} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid gap-6">
         <Panel title={t("Rendez-vous")} flush>
@@ -98,11 +100,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <div className="grid justify-items-start gap-3">
                 <p dir="ltr" className="w-full rounded-lg bg-canvas px-3 py-2 font-semibold break-all select-all">{own.address}</p>
                 <CopyButton text={own.address} label={t("Copier l'adresse")} done={t("Adresse copiée.")} />
-                <p className="text-sm text-ink-soft">{t("Utilisez cette adresse pour ouvrir son compte TLScontact. Les codes et les rendez-vous arrivent ici en quelques secondes. Elle reçoit les emails, mais ne permet pas d'y répondre.")}</p>
+                <p className="text-sm text-ink-soft">{t("Utilisez cette adresse pour ouvrir ses comptes France-Visas et TLScontact. Les codes et les rendez-vous arrivent ici en quelques secondes. Elle reçoit les emails, mais ne permet pas d'y répondre.")}</p>
               </div>
             ) : (
               <div className="grid justify-items-start gap-3">
-                <p className="text-ink-soft">{t("Donnez à ce client sa propre adresse. TLScontact y écrira, et tout arrivera directement dans cette fiche.")}</p>
+                <p className="text-ink-soft">{t("Donnez à ce client sa propre adresse. France-Visas et TLScontact y écriront, et tout arrivera directement dans cette fiche.")}</p>
                 <ActionButton action={createClientAddressAction} fields={{ clientId: client.id }}>{t("Créer son adresse")}</ActionButton>
               </div>
             )}

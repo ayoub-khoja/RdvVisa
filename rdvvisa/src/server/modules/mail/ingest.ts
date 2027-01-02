@@ -6,7 +6,7 @@ import { getDb, type DbOrTx } from "@/server/db";
 import { clientAddresses, clients, emails, mailboxes } from "@/server/db/schema";
 import { activeAppointment, registerAppointment } from "@/server/modules/appointments/service";
 import { matchClients, type Candidate, type Match } from "./matcher";
-import { isAccountEmail, parseEmail } from "./parser";
+import { isAccountEmail, isFromFranceVisas, parseEmail } from "./parser";
 
 export type IncomingEmail = {
   messageId: string;
@@ -57,9 +57,11 @@ export function ingestEmail(incoming: IncomingEmail): Promise<IngestOutcome> {
     // Un transfert manuel a pour expéditeur une de nos propres boîtes.
     const trusted = !incoming.forged && fromTls(incoming.sender) || boxes.some((b) => b.address === incoming.sender.toLowerCase());
     const text = `${incoming.subject}\n${incoming.body}`;
+    // France-Visas n'écrit que pour le compte ou le formulaire : rien à payer, donc jamais d'alarme.
+    const franceVisas = !incoming.forged && box !== null && isFromFranceVisas(incoming.sender, text);
     const related = trusted || /tls\s?contact/i.test(text);
-    // Les emails sans rapport avec TLScontact ne sont conservés que sur l'adresse d'un client, qui ne sert qu'à cela.
-    if (!related && !owner) return "skipped";
+    // Les emails sans rapport avec TLScontact ou France-Visas ne sont conservés que sur l'adresse d'un client, qui ne sert qu'à cela.
+    if (!related && !franceVisas && !owner) return "skipped";
 
     const parsed = parseEmail(incoming.subject, incoming.body, toIsoDate(incoming.receivedAt));
     const match = findClients(text, parsed.reference, box?.id ?? null, owner?.clientId ?? null, await candidateClients(tx, box?.agencyId));
@@ -73,7 +75,7 @@ export function ingestEmail(incoming: IncomingEmail): Promise<IngestOutcome> {
         : undefined;
       if ((source?.at ?? current.createdAt) > incoming.receivedAt) outdated = true;
     }
-    const info = !related || (box !== null && parsed.issue === "no_date" && isAccountEmail(incoming.subject, incoming.body));
+    const info = franceVisas || !related || (box !== null && parsed.issue === "no_date" && isAccountEmail(incoming.subject, incoming.body));
     const reason: ReviewReason | null = info ? null :
       (!trusted && "sender") || (!box && "unknown_mailbox") || parsed.issue || match.reason || (outdated && "older_email") || null;
 

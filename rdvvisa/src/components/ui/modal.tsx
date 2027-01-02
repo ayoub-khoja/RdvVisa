@@ -8,13 +8,13 @@ import { Button, type ButtonStyle } from "./button";
 const ModalContext = createContext<{ close: () => void } | null>(null);
 export const useModal = () => useContext(ModalContext);
 
-/** Bouton qui ouvre une fenêtre. Le contenu est recréé à chaque ouverture. */
-export function Modal({ trigger, title, children, ...style }: ButtonStyle & { trigger: ReactNode; title: string; children: ReactNode }) {
+/** Bouton qui ouvre une fenêtre. `label` nomme un bouton réduit à une icône. Le contenu est recréé à chaque ouverture. */
+export function Modal({ trigger, label, title, children, ...style }: ButtonStyle & { trigger: ReactNode; label?: string; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const context = useMemo(() => ({ close: () => setOpen(false) }), []);
   return (
     <>
-      <Button onClick={() => setOpen(true)} aria-haspopup="dialog" {...style}>{trigger}</Button>
+      <Button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={label} title={label} {...style}>{trigger}</Button>
       {open && <ModalContext value={context}><Dialog title={title} onClose={context.close}>{children}</Dialog></ModalContext>}
     </>
   );

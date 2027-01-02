@@ -42,11 +42,11 @@ export default async function MailboxesPage() {
               <tr key={row.id}>
                 <td><span className="font-semibold">{row.address}</span></td><td>{row.clients ?? 0}</td>
                 <td className="whitespace-nowrap">{row.lastEmailAt ? formatDateTime(row.lastEmailAt) : <span className="text-ink-soft">{t("Jamais reçu")}</span>}</td>
-                <td className="min-w-44">
+                <td className="min-w-44"><div>
                   {!row.connected ? <Badge label="Pas connectée" tone="muted" /> : row.lastError
                     ? <><Badge label="Ne répond plus" tone="danger" /><span className="mt-1 block text-sm text-danger">{stored(row.lastError)}</span></>
                     : <><Badge label="Connectée" tone="success" />{row.lastReadAt && <span className="mt-1 block text-sm text-ink-soft">{t("Lue le {date}", { date: formatDateTime(row.lastReadAt) })}</span>}</>}
-                </td>
+                </div></td>
                 <td>
                   <div className="flex justify-end gap-2">
                     <Modal size="sm" variant={row.connected ? "secondary" : "primary"} trigger={row.connected ? t("Reconnecter") : t("Connecter")} title={t("Connecter {address}", { address: row.address })}>

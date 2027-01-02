@@ -32,7 +32,7 @@ export function TextField({ label, hint, ...props }: Common & Omit<ComponentProp
   const control = useControl({ name: props.name, hint });
   return (
     <FieldShell label={label} name={props.name} hint={hint} id={control.id}>
-      <input {...props} {...control} className={`${CONTROL} h-10 file:me-3 file:h-full file:font-medium`} />
+      <input {...props} {...control} className={`${CONTROL} h-11 lg:h-10 file:me-3 file:h-full file:font-medium`} />
     </FieldShell>
   );
 }
@@ -45,7 +45,7 @@ export function PasswordField({ label, hint, ...props }: Common & Omit<Component
   return (
     <FieldShell label={label} name={props.name} hint={hint} id={control.id}>
       <div className="relative">
-        <input {...props} {...control} type={visible ? "text" : "password"} className={`${CONTROL} h-10 pe-12`} />
+        <input {...props} {...control} type={visible ? "text" : "password"} className={`${CONTROL} h-11 lg:h-10 pe-12`} />
         <button type="button" onClick={() => setVisible(!visible)} aria-pressed={visible} aria-label={t("Afficher : {label}", { label })}
           className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-lg text-ink-soft hover:text-ink">
           {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
@@ -68,7 +68,7 @@ export function SelectField({ label, hint, children, ...props }: Common & Omit<C
   const control = useControl({ name: props.name, hint });
   return (
     <FieldShell label={label} name={props.name} hint={hint} id={control.id}>
-      <select {...props} {...control} className={`${CONTROL} h-10`}>{children}</select>
+      <select {...props} {...control} className={`${CONTROL} h-11 lg:h-10`}>{children}</select>
     </FieldShell>
   );
 }

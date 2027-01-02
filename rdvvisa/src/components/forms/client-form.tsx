@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { createClientAction, importClientsAction, updateClientAction } from "@/server/modules/clients/actions";
 import { AgencySelect, type AgencyOption } from "./agency-select";
 
-type MailboxOption = { id: number; address: string; agencyId: number };
+export type MailboxOption = { id: number; address: string; agencyId: number };
 export type ClientValues = {
   id: number; agencyId: number; fullName: string; phone: string; reference: string; visaType: string;
   waitlistedOn: string | null; mailboxId: number | null; notes: string;
@@ -33,7 +33,7 @@ export function ClientForm({ client, agencies, mailboxes, ownAddress = false }: 
         <TextField label={t("Type de visa")} name="visaType" defaultValue={client?.visaType} />
         <TextField label={t("Inscrit sur la liste le")} name="waitlistedOn" type="date" defaultValue={client?.waitlistedOn ?? ""} />
       </div>
-      <SelectField key={agencyId} label={t("Boîte email utilisée")} hint={ownAddress ? t("Son adresse RdvVisa sert à ouvrir son compte TLScontact : ses codes et ses rendez-vous arrivent seuls.") : undefined} name="mailboxId" defaultValue={client?.mailboxId ?? ""}>
+      <SelectField key={agencyId} label={t("Boîte email utilisée")} hint={ownAddress ? t("Son adresse RdvVisa sert à ouvrir ses comptes France-Visas et TLScontact : ses codes et ses rendez-vous arrivent seuls.") : undefined} name="mailboxId" defaultValue={client?.mailboxId ?? ""}>
         <option value="">{ownAddress ? t("Créer son adresse RdvVisa") : t("Aucune")}</option>
         {boxes.map((box) => <option key={box.id} value={box.id}>{box.address}</option>)}
       </SelectField>
