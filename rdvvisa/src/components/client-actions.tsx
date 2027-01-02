@@ -34,7 +34,7 @@ function DeleteClient({ id, address }: { id: number; address: string | null }) {
   return (
     <ActionForm action={deleteClientAction}>
       <input type="hidden" name="id" value={id} />
-      <p>{t("Sa fiche et ses rendez-vous seront effacés pour toujours.")}</p>
+      <p>{t("Sa fiche, ses rendez-vous et les photos de son passeport seront effacés pour toujours.")}</p>
       {address && <p className="rounded-lg bg-warning-soft px-4 py-3 text-warning">{t("Son adresse {address} et ses emails seront effacés aussi. Si un compte France-Visas ou TLScontact l'utilise, vous ne recevrez plus ses emails.", { address })}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={modal?.close}>{t("Annuler")}</Button>

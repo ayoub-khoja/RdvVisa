@@ -5,7 +5,7 @@ import { PAGE_SIZE, type ClientStatus, type ClientStep } from "@/lib/constants";
 import { normalize, normalizeReference } from "@/lib/text";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
-import { agencies, agencyLogos, appointments, clientAddresses, clientSteps, clients, emails, mailboxes, slotPayments } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clientAddresses, clientPassports, clientSteps, clients, emails, mailboxes, slotPayments } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 
 export type ClientInput = {
@@ -55,6 +55,12 @@ export async function updateClient(viewer: Viewer, id: number, input: ClientInpu
   await db.update(clients).set({ ...input, searchText: searchText(input) }).where(eq(clients.id, id)).run();
 }
 
+export async function renameClient(viewer: Viewer, id: number, fullName: string) {
+  const db = getDb();
+  const client = await getOwnedClient(db, viewer, id);
+  await db.update(clients).set({ fullName, searchText: searchText({ ...client, fullName }) }).where(eq(clients.id, id)).run();
+}
+
 export async function setClientStep(viewer: Viewer, id: number, step: ClientStep) {
   const db = getDb();
   await getOwnedClient(db, viewer, id);
@@ -72,6 +78,7 @@ export function deleteClient(viewer: Viewer, id: number) {
     await tx.delete(slotPayments).where(inArray(slotPayments.appointmentId, tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.clientId, id)))).run();
     await tx.delete(appointments).where(eq(appointments.clientId, id)).run();
     await tx.delete(clientSteps).where(eq(clientSteps.clientId, id)).run();
+    await tx.delete(clientPassports).where(eq(clientPassports.clientId, id)).run();
     if (own) {
       await tx.delete(clientAddresses).where(eq(clientAddresses.clientId, id)).run();
       // Un email peut avoir donné aussi le rendez-vous d'un proche : ce rendez-vous reste.

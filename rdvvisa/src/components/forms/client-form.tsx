@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PassportFields } from "@/components/forms/passport-fields";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { SelectField, TextArea, TextField } from "@/components/ui/fields";
 import { useI18n } from "@/i18n/client";
@@ -17,6 +18,7 @@ export type ClientValues = {
 export function ClientForm({ client, agencies, mailboxes, ownAddress = false }: { client?: ClientValues; agencies?: AgencyOption[]; mailboxes: MailboxOption[]; ownAddress?: boolean }) {
   const { t, stored } = useI18n();
   const [agencyId, setAgencyId] = useState(client?.agencyId ?? agencies?.[0]?.id);
+  const [fullName, setFullName] = useState(client?.fullName ?? "");
   const boxes = agencyId ? mailboxes.filter((box) => box.agencyId === agencyId) : mailboxes;
   return (
     <ActionForm action={client ? updateClientAction : createClientAction}>
@@ -26,7 +28,8 @@ export function ClientForm({ client, agencies, mailboxes, ownAddress = false }: 
           {agencies.map((agency) => <option key={agency.id} value={agency.id}>{stored(agency.name)}</option>)}
         </SelectField>
       )}
-      <TextField label={t("Nom complet")} name="fullName" defaultValue={client?.fullName} hint={t("Comme sur le passeport : RdvVisa le cherche dans les emails.")} />
+      {!client && <PassportFields optional onName={setFullName} />}
+      <TextField label={t("Nom complet")} name="fullName" value={fullName} onChange={(event) => setFullName(event.target.value)} hint={t("Comme sur le passeport : RdvVisa le cherche dans les emails.")} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label={t("Référence TLScontact")} name="reference" defaultValue={client?.reference} />
         <TextField label={t("Téléphone")} name="phone" type="tel" defaultValue={client?.phone} />

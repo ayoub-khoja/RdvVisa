@@ -56,7 +56,7 @@ export default async function SettingsPage() {
           {isAdmin && (
             <Panel title={t("Données")}>
               <div className="grid justify-items-start gap-3">
-                <p>{isOnline() ? t("Téléchargez une copie complète de la base. Faites-le régulièrement et gardez-la dans un endroit sûr.") : t("Téléchargez une copie complète de la base. Faites-le régulièrement : les données sont seulement sur ce PC.")}</p>
+                <p>{isOnline() ? t("Téléchargez une copie complète de la base. Faites-le régulièrement et gardez-la dans un endroit sûr.") : t("Téléchargez une copie complète de la base. Faites-le régulièrement : les données sont seulement sur ce PC.")} {t("Les passeports n'y sont pas : ils restent seulement sur RdvVisa.")}</p>
                 <a href="/api/sauvegarde" download className={buttonClass({ variant: "secondary" })}>{t("Télécharger une sauvegarde")}</a>
                 {(await demoStatus()).present && (
                   <ActionButton action={removeDemoAction} variant="danger" confirm={t("Supprimer les agences d'exemple et toutes leurs données ? Vos vraies agences ne sont pas touchées.")}>{t("Supprimer les données d'exemple")}</ActionButton>

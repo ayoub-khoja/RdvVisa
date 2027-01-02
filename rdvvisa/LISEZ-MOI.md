@@ -48,6 +48,17 @@ Un email France-Visas n'est jamais une alarme. Son vrai texte n'a pas encore ét
 
 Dans la liste, l'œil ouvre la fiche, le crayon la modifie et la poubelle supprime le client après confirmation, avec ses rendez-vous, son adresse et ses emails.
 
+## Le passeport d'un client
+
+Dans **Ajouter un client** ou dans sa fiche, l'agence prend la page du passeport en photo. RdvVisa lit les deux lignes de codes du bas,
+remplit les cases et contrôle le numéro et les dates. Le nom n'a pas de chiffre de contrôle : l'agence le compare, puis coche la case.
+Chaque information a ensuite son bouton pour la copier dans France-Visas et TLScontact.
+
+- La lecture se fait dans le navigateur (`src/lib/passport-reader.ts`, `src/lib/mrz.ts`) : la photo ne part vers aucun service extérieur.
+- La photo et les informations sont chiffrées dans la base, avec `APP_SECRET` en ligne. Si cette clé change, il faut ajouter les passeports de nouveau.
+- Seuls l'agence du client et l'administrateur les voient, après connexion. Elles sont effacées avec le client et ne sont pas dans la sauvegarde.
+- Un nouveau passeport n'efface pas l'ancien.
+
 ## Comment un email devient un rendez-vous
 
 1. La boîte ou l'adresse qui a reçu l'email donne l'agence.

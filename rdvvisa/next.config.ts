@@ -13,6 +13,8 @@ const config: NextConfig = {
   },
   async headers() {
     return [
+      // Moteur de lecture des passeports : environ 2 Mo à télécharger une seule fois.
+      { source: "/lecture/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
       {
         source: "/:path*",
         headers: [

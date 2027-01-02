@@ -6,6 +6,7 @@ import { ClientForm } from "@/components/forms/client-form";
 import { ClientSteps } from "@/components/client-steps";
 import { CopyButton } from "@/components/copy-button";
 import { MoveToAgency } from "@/components/direct-clients";
+import { PassportPanel } from "@/components/passport-panel";
 import { ActionButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { addDays } from "@/lib/dates";
 import { readId } from "@/lib/params";
 import { requireUser } from "@/server/auth/session";
 import { closeClientAction } from "@/server/modules/clients/actions";
+import { listPassports } from "@/server/modules/clients/passports";
 import { getClient } from "@/server/modules/clients/service";
 import { createClientAddressAction } from "@/server/modules/mail/actions";
 import { getClientAddress } from "@/server/modules/mail/addresses";
@@ -58,6 +60,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         {!closed && <Modal trigger={t("Ajouter un rendez-vous")} title={t("Rendez-vous de {fullName}", { fullName: client.fullName })}><AppointmentForm clientId={client.id} /></Modal>}
       </PageHeader>
       {!closed && <ClientSteps clientId={client.id} step={step ?? "france_visas"} hasAppointment={client.status !== "waiting"} address={own?.address ?? mailbox} emails={emails} />}
+      <PassportPanel client={client} passports={await listPassports(viewer, client.id)} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid gap-6">
         <Panel title={t("Rendez-vous")} flush>

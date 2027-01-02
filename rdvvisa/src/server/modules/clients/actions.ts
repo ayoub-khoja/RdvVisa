@@ -8,7 +8,8 @@ import { UserError } from "@/server/errors";
 import { idField, optionalDate, optionalId, optionalText, requiredText } from "@/server/fields";
 import { createClientAddress } from "@/server/modules/mail/addresses";
 import { isReceptionReady } from "@/server/modules/mail/reception";
-import { createClient, deleteClient, importClients, setClientClosed, setClientStep, updateClient } from "./service";
+import { addPassport, deletePassport, passportFields, toPassport, updatePassport } from "./passports";
+import { createClient, deleteClient, importClients, renameClient, setClientClosed, setClientStep, updateClient } from "./service";
 
 const clientFields = {
   fullName: requiredText("Nom complet"),
@@ -20,11 +21,18 @@ const clientFields = {
   notes: optionalText(4000),
 };
 
+const newClientFields = { ...clientFields, agencyId: optionalId };
+
 export const createClientAction = protectedAction(
   "user",
-  z.object({ ...clientFields, agencyId: optionalId }),
-  async (viewer, { agencyId, ...input }) => {
-    const id = await createClient(viewer, agencyId, input);
+  z.discriminatedUnion("passport", [
+    z.object({ ...newClientFields, passport: z.literal("no") }),
+    z.object({ ...newClientFields, ...passportFields, passport: z.literal("yes") }),
+  ]),
+  async (viewer, form) => {
+    const input = { fullName: form.fullName, phone: form.phone, reference: form.reference, visaType: form.visaType, waitlistedOn: form.waitlistedOn, mailboxId: form.mailboxId, notes: form.notes };
+    const id = await createClient(viewer, form.agencyId, input);
+    if (form.passport === "yes") await addPassport(viewer, id, toPassport(form));
     // Sans boîte choisie, le nouveau client reçoit tout de suite la sienne.
     if (!input.mailboxId && isReceptionReady()) await createClientAddress(viewer, id);
     // Sa fiche s'ouvre : son adresse est à copier pour France-Visas puis TLScontact.
@@ -56,6 +64,42 @@ export const setClientStepAction = protectedAction(
   async (viewer, { id, step }) => {
     await setClientStep(viewer, id, step);
     return { message: "Étape enregistrée." };
+  },
+);
+
+export const addPassportAction = protectedAction(
+  "user",
+  z.object({ ...passportFields, clientId: idField }),
+  async (viewer, { clientId, ...form }) => {
+    await addPassport(viewer, clientId, toPassport(form));
+    return { message: "Passeport enregistré." };
+  },
+);
+
+export const updatePassportAction = protectedAction(
+  "user",
+  z.object({ ...passportFields, id: idField }),
+  async (viewer, { id, ...form }) => {
+    await updatePassport(viewer, id, toPassport(form).details);
+    return { message: "Passeport enregistré." };
+  },
+);
+
+export const deletePassportAction = protectedAction(
+  "user",
+  z.object({ id: idField }),
+  async (viewer, { id }) => {
+    await deletePassport(viewer, id);
+    return { message: "Passeport supprimé." };
+  },
+);
+
+export const renameClientAction = protectedAction(
+  "user",
+  z.object({ id: idField, fullName: requiredText("Nom complet") }),
+  async (viewer, { id, fullName }) => {
+    await renameClient(viewer, id, fullName);
+    return { message: "Fiche client enregistrée." };
   },
 );
 

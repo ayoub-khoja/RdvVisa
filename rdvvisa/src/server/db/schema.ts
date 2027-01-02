@@ -110,6 +110,20 @@ export const clientSteps = sqliteTable("client_steps", {
   step: text("step", { enum: keysOf(CLIENT_STEP) }).notNull(),
 });
 
+/**
+ * Passeports d'un client, le dernier ajouté étant le bon. Les anciens restent visibles avec leur date.
+ * Photo et informations sont chiffrées : une copie de la base ne suffit pas pour les lire.
+ */
+export const clientPassports = sqliteTable("client_passports", {
+  id: id(),
+  clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  /** Informations du passeport (`PassportDetails`), chiffrées. */
+  details: text("details").notNull(),
+  /** Photo JPEG chiffrée. Vide si les informations ont été recopiées sans photo. */
+  photo: text("photo").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [index("client_passports_client_idx").on(t.clientId)]);
+
 /** Emails déjà pris chez Resend, même ceux qui ne sont pas gardés : aucun n'est téléchargé deux fois. */
 export const receivedEmails = sqliteTable("received_emails", {
   id: text("id").primaryKey(),

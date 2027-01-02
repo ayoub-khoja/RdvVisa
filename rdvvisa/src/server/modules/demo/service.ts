@@ -87,6 +87,7 @@ export const DEMO_REMOVAL = [
   `DELETE FROM payments WHERE charge_id IN (SELECT id FROM charges WHERE agency_id IN ${DEMO})`,
   `DELETE FROM appointments WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM mailbox_access WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
+  `DELETE FROM client_passports WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM client_steps WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM client_addresses WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM emails WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,

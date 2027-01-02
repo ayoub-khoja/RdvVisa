@@ -19,7 +19,8 @@ const MAX_UNPACKED = 200 * 1024 * 1024;
 /**
  * Ordre d'écriture : une table vient après celles dont elle dépend.
  * Exclus : sessions, essais ratés, suivi de la réception, notifications (liées à l'adresse du site) et connexions aux boîtes,
- * dont les mots de passe sont chiffrés avec la clé de l'ancien serveur.
+ * dont les mots de passe sont chiffrés avec la clé de l'ancien serveur. Exclus aussi : les passeports, chiffrés de la même façon,
+ * dont les photos rendraient le fichier trop lourd et trop sensible.
  */
 const TABLES: SQLiteTable[] = [agencies, users, mailboxes, clients, emails, appointments, charges, payments, tickets, ticketMessages, agencyRequests, agencyLogos, slotPayments, preferences, clientAddresses, planPrices, subscriptions, clientSteps];
 

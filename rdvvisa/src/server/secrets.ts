@@ -18,16 +18,18 @@ function key() {
   return readFileSync(file);
 }
 
-export function encrypt(text: string) {
+export function encrypt(content: string | Buffer) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);
-  const content = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), content]).toString("base64");
+  const hidden = Buffer.concat([cipher.update(typeof content === "string" ? Buffer.from(content, "utf8") : content), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), hidden]).toString("base64");
 }
 
-export function decrypt(encoded: string) {
+export function decryptBytes(encoded: string) {
   const data = Buffer.from(encoded, "base64");
   const decipher = createDecipheriv("aes-256-gcm", key(), data.subarray(0, 12));
   decipher.setAuthTag(data.subarray(12, 28));
-  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8");
+  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);
 }
+
+export const decrypt = (encoded: string) => decryptBytes(encoded).toString("utf8");
