@@ -38,9 +38,9 @@ export function createI18n(locale: Locale, messages: Messages | null) {
 
   /** Texte venu de la base : traduit si RdvVisa l'a écrit lui-même, laissé tel quel si une personne l'a saisi. */
   function stored(text: string) {
-    const [, name = "", year] = /^Abonnement (\S+) (\d{4})$/.exec(text) ?? [];
+    const [, yearly, name = "", year] = /^Abonnement (annuel )?(\S+) (\d{4})$/.exec(text) ?? [];
     const month = MONTHS.indexOf(name) + 1;
-    if (month) return t("Abonnement {month}", { month: { month: `${year}-${String(month).padStart(2, "0")}` } });
+    if (month) return t(yearly ? "Abonnement annuel {month}" : "Abonnement {month}", { month: { month: `${year}-${String(month).padStart(2, "0")}` } });
     return messages && Object.hasOwn(messages, text) ? messages[text as Message] : text;
   }
 

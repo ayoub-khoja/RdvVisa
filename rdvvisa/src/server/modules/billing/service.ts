@@ -1,7 +1,6 @@
 import "server-only";
 import { and, asc, count, desc, eq, gt, gte, lt, sql, sum, type SQL } from "drizzle-orm";
 import { PAGE_SIZE, type ChargeStatus, type PaymentMethod } from "@/lib/constants";
-import { createFormatters } from "@/i18n/format";
 import { addMonths, today } from "@/lib/dates";
 import { scopeTo, type Viewer } from "@/server/auth/viewer";
 import { getDb, type DbOrTx } from "@/server/db";
@@ -17,7 +16,7 @@ export function chargeStatus(charge: { amount: number; paid: number; dueDate: st
 
 // Noms écrits en toutes lettres : Drizzle retire le nom de table quand la requête n'a pas de jointure,
 // et « id » désignerait alors le paiement au lieu de l'échéance.
-const paidAmount = sql<number>`coalesce((select sum(p.amount) from payments p where p.charge_id = charges.id), 0)`;
+export const paidAmount = sql<number>`coalesce((select sum(p.amount) from payments p where p.charge_id = charges.id), 0)`;
 
 export type ChargeView = "open" | "late" | "paid" | "all";
 
@@ -95,18 +94,14 @@ export async function createCharge(input: { agencyId: number; label: string; amo
   return (await getDb().insert(charges).values(input).returning({ id: charges.id }).get()).id;
 }
 
-/** Un abonnement par agence active et par mois. Relancer la même opération n'ajoute rien. Libellé en français dans la base, traduit à l'affichage. */
-export function createMonthlyCharges(month: string) {
-  return getDb().transaction(async (tx) => {
-    const payers = await tx.select().from(agencies)
-      .where(and(eq(agencies.active, true), eq(agencies.isInternal, false), gt(agencies.monthlyFee, 0))).all();
-    let created = 0;
-    for (const agency of payers) {
-      created += (await tx.insert(charges).values({
-        agencyId: agency.id, label: `Abonnement ${createFormatters("fr").formatMonth(month)}`, amount: agency.monthlyFee, dueDate: `${month}-05`, period: month,
-      }).onConflictDoNothing().run()).rowsAffected;
-    }
-    return { created, payers: payers.length };
+/** Corrige une échéance déjà créée. Ce qui est déjà payé reste payé. */
+export async function setChargeAmount(id: number, amount: number) {
+  await getDb().transaction(async (tx) => {
+    const charge = await tx.select({ cancelled: charges.cancelled, paid: paidAmount }).from(charges).where(eq(charges.id, id)).get();
+    if (!charge || charge.cancelled) throw new UserError("Cette échéance n'est plus modifiable.");
+    if (amount <= 0) throw new UserError("Le montant doit être supérieur à zéro.");
+    if (amount < charge.paid) throw new UserError("{amount} sont déjà payés : le montant ne peut pas être plus bas.", { amount: { money: charge.paid } });
+    await tx.update(charges).set({ amount }).where(eq(charges.id, id)).run();
   });
 }
 

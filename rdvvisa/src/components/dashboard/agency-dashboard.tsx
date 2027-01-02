@@ -86,7 +86,7 @@ export async function AgencyDashboard({ viewer }: { viewer: Viewer }) {
             {charge ? (
               <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
                 <p><span className="block text-3xl font-semibold tracking-tight">{formatMoney(totals.due)}</span><span className={totals.late > 0 ? "text-danger" : "text-ink-soft"}>{totals.late > 0 ? t("En retard depuis le {date}", { date: formatDate(charge.dueDate) }) : t("À payer avant le {date}", { date: formatDate(charge.dueDate) })}</span></p>
-                <Link href="/paiements" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("Détail")}</Link>
+                <Link href="/abonnement" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("Détail")}</Link>
               </div>
             ) : <p className="mt-2 text-ink-soft">{t("Tout est payé.")}</p>}
           </section>

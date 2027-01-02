@@ -14,6 +14,12 @@ describe("lecture d'un email de rendez-vous", () => {
     expect(read(body)).toMatchObject({ date, time, issue: null });
   });
 
+  // Forme d'un vrai email TLScontact de pré-réservation (identité inventée).
+  it("lit la date d'un rendez-vous pré-réservé à payer", () => {
+    const body = `FRA1TU20271234567\n\nNuméro de passeport : X000000\n\nCher demandeur,\n\nApplicant ID Surname Given Name Passport Number Application Type Appointment Date\nFRA1TU20271234567 EXEMPLE ALI X000000 Tourism / Private visit 2027-01-12 12:30\n\nVous souhaitez réserver votre rendez vous à notre centre TLScontact Tunis pour le : 2027-01-12 12:30\n\nLe rendez-vous préréservé ne sera validé qu’après le paiement des frais de service. Le prépaiement doit être effectué dans les 2 heures suivant la validation de la date de rendez-vous choisie. Au-delà de ce délai, votre rendez-vous sera automatiquement annulé.`;
+    expect(read(body, "TLScontact - Paiement requis pour confirmer votre rendez-vous pré-réservé")).toMatchObject({ date: "2027-01-12", time: "12:30", issue: null });
+  });
+
   it("ignore naissance, expiration du passeport et date limite", () => {
     const body = "Né le 04/05/1990. Passeport valable jusqu'au 10/01/2031.\nConfirmez avant le 05/01/2027.\nRendez-vous : 20/01/2027 à 11:00";
     expect(read(body)).toMatchObject({ date: "2027-01-20", time: "11:00", issue: null });

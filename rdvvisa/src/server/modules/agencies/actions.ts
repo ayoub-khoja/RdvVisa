@@ -2,8 +2,9 @@
 
 import { z } from "zod";
 import { protectedAction } from "@/server/action";
-import { emailField, idField, moneyField, optionalId, optionalText, requiredText } from "@/server/fields";
+import { billedField, emailField, idField, optionalId, optionalText, requiredText } from "@/server/fields";
 import { UserError } from "@/server/errors";
+import { getPrices } from "@/server/modules/billing/plans";
 import { moveDirectClients } from "./direct-clients";
 import { logoField } from "./logo";
 import { approveRequest, refuseRequest } from "./requests";
@@ -14,21 +15,23 @@ const agencyFields = {
   contactName: optionalText(),
   phone: optionalText(60),
   city: optionalText(100),
-  monthlyFee: moneyField,
+  billed: billedField,
 };
+/** Seul zéro compte : voir `monthlyFee` dans le schéma. */
+const feeOf = async (billed: boolean) => (billed ? (await getPrices()).monthly : 0);
 const toggle = z.object({ id: idField, active: z.enum(["true", "false"]) });
 
 export const createAgencyAction = protectedAction(
   "admin",
   z.object({ ...agencyFields, contactName: requiredText("Responsable"), email: emailField }),
-  async (_viewer, { email, ...agency }) => {
-    const { password } = await createAgency(agency, { name: agency.contactName, email });
+  async (_viewer, { email, billed, ...agency }) => {
+    const { password } = await createAgency({ ...agency, monthlyFee: await feeOf(billed) }, { name: agency.contactName, email });
     return { message: "{name} est créée.", params: { name: agency.name }, credentials: { email, password } };
   },
 );
 
-export const approveRequestAction = protectedAction("admin", z.object({ id: idField, monthlyFee: moneyField }), async (_viewer, { id, monthlyFee }) => {
-  const agency = await approveRequest(id, monthlyFee);
+export const approveRequestAction = protectedAction("admin", z.object({ id: idField, billed: billedField }), async (_viewer, { id, billed }) => {
+  const agency = await approveRequest(id, await feeOf(billed));
   return { message: "{name} est validée. Prévenez-la : elle peut se connecter.", params: { name: agency.name } };
 });
 
@@ -40,8 +43,8 @@ export const refuseRequestAction = protectedAction("admin", z.object({ id: idFie
 export const updateAgencyAction = protectedAction(
   "admin",
   z.object({ ...agencyFields, id: idField, logo: logoField }),
-  async (_viewer, { id, logo, ...agency }) => {
-    await updateAgency(id, agency, logo);
+  async (_viewer, { id, logo, billed, ...agency }) => {
+    await updateAgency(id, { ...agency, monthlyFee: await feeOf(billed) }, logo);
     return { message: "Agence enregistrée." };
   },
 );

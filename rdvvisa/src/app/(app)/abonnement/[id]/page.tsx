@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { SelectField, TextField } from "@/components/ui/fields";
+import { Modal } from "@/components/ui/modal";
 import { EmptyState, PageHeader, Panel } from "@/components/ui/page";
 import { getI18n, pageTitle } from "@/i18n/server";
 import { CHARGE_STATUS, PAYMENT_METHOD, keysOf } from "@/lib/constants";
@@ -10,7 +11,7 @@ import { today } from "@/lib/dates";
 import { toDinars } from "@/lib/money";
 import { readId } from "@/lib/params";
 import { requireUser } from "@/server/auth/session";
-import { addPaymentAction, cancelChargeAction, deletePaymentAction } from "@/server/modules/billing/actions";
+import { addPaymentAction, cancelChargeAction, deletePaymentAction, setChargeAmountAction } from "@/server/modules/billing/actions";
 import { getCharge } from "@/server/modules/billing/service";
 
 export const generateMetadata = pageTitle("Échéance");
@@ -24,8 +25,17 @@ export default async function ChargePage({ params }: { params: Promise<{ id: str
   const remaining = charge.cancelled ? 0 : charge.amount - charge.paid;
   return (
     <>
-      <Link href="/paiements" className="mb-3 inline-block font-medium text-brand-700 hover:underline">{t("Tous les paiements")}</Link>
+      <Link href="/abonnement" className="mb-3 inline-block font-medium text-brand-700 hover:underline">{isAdmin ? t("Tous les abonnements") : t("Votre abonnement")}</Link>
       <PageHeader title={stored(charge.label)} description={<Badge {...CHARGE_STATUS[charge.status]} />}>
+        {isAdmin && !charge.cancelled && (
+          <Modal variant="secondary" trigger={t("Modifier le montant")} title={t("Modifier le montant")}>
+            <ActionForm action={setChargeAmountAction}>
+              <input type="hidden" name="id" value={charge.id} />
+              <TextField label={t("Montant (DT)")} name="amount" inputMode="decimal" defaultValue={toDinars(charge.amount)} />
+              <div><SubmitButton>{t("Enregistrer")}</SubmitButton></div>
+            </ActionForm>
+          </Modal>
+        )}
         {isAdmin && !charge.cancelled && charge.history.length === 0 && (
           <ActionButton action={cancelChargeAction} fields={{ id: charge.id }} variant="danger" confirm={t("Annuler cette échéance ?")}>{t("Annuler l'échéance")}</ActionButton>
         )}

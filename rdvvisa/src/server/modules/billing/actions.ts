@@ -1,11 +1,13 @@
 "use server";
 
 import { z } from "zod";
-import { PAYMENT_METHOD, keysOf } from "@/lib/constants";
+import { PAYMENT_METHOD, PLAN, keysOf } from "@/lib/constants";
 import { today } from "@/lib/dates";
 import { protectedAction } from "@/server/action";
 import { dateField, idField, moneyField, requiredText } from "@/server/fields";
-import { addPayment, cancelCharge, createCharge, createMonthlyCharges, deletePayment } from "./service";
+import { UserError } from "@/server/errors";
+import { choosePlan, createSubscriptionCharges, setPrices } from "./plans";
+import { addPayment, cancelCharge, createCharge, deletePayment, setChargeAmount } from "./service";
 
 export const createChargeAction = protectedAction(
   "admin",
@@ -16,13 +18,29 @@ export const createChargeAction = protectedAction(
   },
 );
 
-export const createMonthlyChargesAction = protectedAction("admin", z.object({}), async () => {
+export const createSubscriptionChargesAction = protectedAction("admin", z.object({}), async () => {
   const month = today().slice(0, 7);
-  const { created, payers } = await createMonthlyCharges(month);
-  if (!payers) return { message: "Aucune agence active n'a d'abonnement mensuel." };
+  const { created, payers } = await createSubscriptionCharges(month);
+  if (!payers) return { message: "Aucune agence active ne paie d'abonnement." };
   return created
     ? { message: "{count} abonnement(s) de {month} créé(s).", params: { count: created, month: { month } } }
     : { message: "Les abonnements de {month} existent déjà.", params: { month: { month } } };
+});
+
+export const setPricesAction = protectedAction("admin", z.object({ monthly: moneyField, yearlyDiscount: moneyField }), async (_viewer, prices) => {
+  await setPrices(prices);
+  return { message: "Tarifs enregistrés." };
+});
+
+/** `amount` est le prix affiché à l'agence : elle ne doit jamais s'engager sur un autre. */
+export const choosePlanAction = protectedAction("user", z.object({ plan: z.enum(keysOf(PLAN)), amount: idField }), async (viewer, { plan, amount }) => {
+  if (viewer.role !== "agency") throw new UserError("Action réservée aux agences.");
+  return { message: await choosePlan(viewer.agencyId, plan, amount) };
+});
+
+export const setChargeAmountAction = protectedAction("admin", z.object({ id: idField, amount: moneyField }), async (_viewer, { id, amount }) => {
+  await setChargeAmount(id, amount);
+  return { message: "Montant modifié." };
 });
 
 export const addPaymentAction = protectedAction(

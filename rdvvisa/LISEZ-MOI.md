@@ -72,6 +72,13 @@ En local, RdvVisa est visible seulement depuis ce PC. `npm run start:reseau` l'o
 réseau local, sans chiffrement : à réserver à un réseau de confiance. Pour des agences à distance, suivez
 **MISE-EN-LIGNE.md** : le site fonctionne sur Vercel avec une base Turso.
 
+## Abonnement des agences
+
+Le tarif est le même pour toutes : 100 DT par mois, ou un an avec 200 DT de remise. Il se change dans **Abonnements > Modifier les tarifs**.
+Une agence peut aussi avoir un accès gratuit (sa fiche, **Modifier**). Elle choisit elle-même le mois ou l'année dans sa page **Abonnement**.
+Au début du mois, **Créer les abonnements du mois** ajoute ce qui manque ; une année déjà commencée n'est pas comptée deux fois.
+Le paiement se fait hors du site : l'administrateur l'enregistre dans l'échéance. Son montant s'y corrige avec **Modifier le montant**.
+
 ## Données
 
 En local, tout est dans le dossier `data` : la base `rdvvisa.db` et la clé `secret.key`, qui déchiffre les mots de passe des

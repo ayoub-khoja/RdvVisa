@@ -5,7 +5,7 @@ import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { getDb } from "@/server/db";
 import {
-  agencies, agencyLogos, agencyRequests, appointments, charges, clientAddresses, clients, emails, mailboxes, payments, preferences, slotPayments, ticketMessages, tickets, users,
+  agencies, agencyLogos, agencyRequests, appointments, charges, clientAddresses, clients, emails, mailboxes, payments, planPrices, preferences, slotPayments, subscriptions, ticketMessages, tickets, users,
 } from "@/server/db/schema";
 import { isOnline } from "@/server/env";
 import { DEMO_REMOVAL } from "@/server/modules/demo/service";
@@ -21,7 +21,7 @@ const MAX_UNPACKED = 200 * 1024 * 1024;
  * Exclus : sessions, essais ratés, suivi de la réception, notifications (liées à l'adresse du site) et connexions aux boîtes,
  * dont les mots de passe sont chiffrés avec la clé de l'ancien serveur.
  */
-const TABLES: SQLiteTable[] = [agencies, users, mailboxes, clients, emails, appointments, charges, payments, tickets, ticketMessages, agencyRequests, agencyLogos, slotPayments, preferences, clientAddresses];
+const TABLES: SQLiteTable[] = [agencies, users, mailboxes, clients, emails, appointments, charges, payments, tickets, ticketMessages, agencyRequests, agencyLogos, slotPayments, preferences, clientAddresses, planPrices, subscriptions];
 
 const describe = (table: SQLiteTable) => {
   const config = getTableConfig(table);

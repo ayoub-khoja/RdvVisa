@@ -116,7 +116,7 @@ export async function Table({ head, children }: { head: string[]; children: Reac
     <div className="relative overflow-x-auto">
       <table className="w-full text-start">
         <thead className="border-b border-line bg-canvas/60 text-sm text-ink-soft">
-          <tr>{head.map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-2.5 font-medium">{label || <span className="sr-only">{t("Actions")}</span>}</th>)}</tr>
+          <tr>{head.map((label) => <th key={label} scope="col" className="whitespace-nowrap px-5 py-2.5 text-start font-medium">{label || <span className="sr-only">{t("Actions")}</span>}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line [&_td]:px-5 [&_tr]:transition-colors [&_tr:hover]:bg-brand-50/60 [&_td]:py-3 [&_td]:align-middle">{children}</tbody>
       </table>

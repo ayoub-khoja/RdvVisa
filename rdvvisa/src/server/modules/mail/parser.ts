@@ -112,6 +112,20 @@ const MAYBE_SLOT = /(creneau|slot|attribu|assign|paiement|payment|payer|liste d'
 const ACTIVATION = /(activ\w* (?:de )?(?:votre|mon|your|my) (?:compte|account)|(?:lien|code) (?:d'activation|de (?:confirmation|verification))|(?:activation|confirmation|verification) (?:link|code)|(?:verif|confirm)\w* (?:votre|your) (?:e-?mail|adresse|compte|account))/;
 /** « Vous pourrez ensuite prendre rendez-vous » : phrase d'accueil, qui n'annonce rien. */
 const BOOKING_LATER = /(prendre|prise de|reserver|book|booking|schedule) (?:(?:un|votre|an|your) )?(rendez-vous|rendez vous|rdv|appointment)/g;
+/** Lien de compte propre à TLScontact (activation, vérification de l'adresse) : un email de rendez-vous n'en contient pas. */
+const ACTIVATION_LINK = /https:\/\/(?:[\w-]+\.)*tlscontact\.com\/[^\s<>"\]]*(?:login-actions\/|activat|verify-?email|email-?verif)/i;
+/** « Pour activer votre compte, cliquez sur le lien » : la demande même de l'email, quand son lien n'est pas lisible. */
+const ACTIVATION_REQUEST = /activ(?:er|ate) (?:votre|mon|your|my) (?:compte|account)[^.!?]{0,60}(?:cliqu|click|lien|link)|(?:cliqu|click)[^.!?]{0,60}activ(?:er|ate) (?:votre|mon|your|my) (?:compte|account)/;
+/** Annonce d'un rendez-vous ou d'un paiement à faire, par opposition aux mentions générales d'un pied de page. */
+const SLOT_WORD = "(?:rendez-vous|rendez vous|rdv|appointment|creneau|slot)";
+const SLOT_NEWS = "(?:attribu|assign|propos|reserv|confirm|fixe|disponible|available|book|offer|obtenu|prevu|schedul|valid|select)";
+const ANNOUNCES = [
+  /attribu|assign|pre-?reserv|pre-?book/,
+  new RegExp(`${SLOT_WORD}[^.!?]{0,80}${SLOT_NEWS}|${SLOT_NEWS}[^.!?]{0,80}${SLOT_WORD}`),
+  /(paiement|payment|payer|pay\b)[^.!?]{0,60}(requis|required|attendu|effectu|sous \d|dans les|within|avant|before|maintenant|now)/,
+  /(effectu|proced|requis|required|complete|finalis|regl)\w*[^.!?]{0,40}(paiement|payment)/,
+  /(payer|pay|regler) (?:(?:les|vos|votre|the|your) )/,
+];
 const URL_OR_ADDRESS = /https?:\/\/\S+|\S+@\S+/g;
 
 /** Email de compte (code, activation) et non de rendez-vous. Au moindre doute, la réponse est non : un rendez-vous ne doit pas passer inaperçu. */
@@ -121,10 +135,20 @@ export function isAccountEmail(subject: string, body = "") {
   if (ACCOUNT.test(title)) return true;
   // « Action requise » ne dit rien : c'est le texte qui décide. Les liens et adresses peuvent contenir « rdv » par hasard.
   const text = fold(body).replace(URL_OR_ADDRESS, " ").replace(/\s+/g, " ").replace(BOOKING_LATER, " ");
+  // Quand l'email demande clairement d'activer le compte, les mentions générales (« gérer vos rendez-vous ») ne comptent pas, une annonce si.
+  if (ACTIVATION_LINK.test(body) || ACTIVATION_REQUEST.test(text)) return !ANNOUNCES.some((pattern) => pattern.test(text));
   return ACTIVATION.test(text) && !LABEL.test(text) && !MAYBE_SLOT.test(text);
 }
 
 const ACCOUNT_LINK = /action-token|activ|verif|confirm|valid|token/i;
+
+/** Certains emails n'ont leur bouton que dans la version mise en forme : son lien est ajouté au texte, sinon il serait perdu. */
+export function withAccountLink(text: string, html: string) {
+  if (!html || findAccountLink(text)) return text;
+  const links = [...html.matchAll(/href\s*=\s*["'](https:[^"']+)["']/gi)].map((match) => match[1]!.replace(/&amp;|&#38;/g, "&"));
+  const link = findAccountLink(links.join("\n"));
+  return link ? `${text}\n\n${link}` : text;
+}
 
 /** Lien d'activation, s'il y en a un seul et s'il mène bien chez TLScontact : un faux email ne doit pas obtenir de bouton. */
 export function findAccountLink(body: string) {

@@ -1,7 +1,7 @@
 import { MessageCircle } from "lucide-react";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { buttonClass } from "@/components/ui/button";
-import { TextField } from "@/components/ui/fields";
+import { BilledSelect } from "@/components/forms/billed-select";
 import { Modal } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/page";
 import { ltr } from "@/i18n/rich";
@@ -38,7 +38,7 @@ export async function AgencyRequests({ requests }: { requests: Awaited<ReturnTyp
                   <ActionForm action={approveRequestAction}>
                     <input type="hidden" name="id" value={request.id} />
                     <p>{t("L'agence pourra se connecter avec son email et le mot de passe qu'elle a choisi.")}</p>
-                    <TextField label={t("Abonnement mensuel (DT)")} name="monthlyFee" inputMode="decimal" defaultValue="0" hint={t("0 si l'agence ne paie pas d'abonnement.")} />
+                    <BilledSelect billed />
                     <div><SubmitButton>{t("Valider et ouvrir l'accès")}</SubmitButton></div>
                   </ActionForm>
                 </Modal>

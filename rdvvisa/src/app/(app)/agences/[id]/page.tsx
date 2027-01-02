@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { ltr } from "@/i18n/rich";
 import { getI18n, pageTitle } from "@/i18n/server";
+import { PLAN } from "@/lib/constants";
 import { readId } from "@/lib/params";
 import { requireAdmin } from "@/server/auth/session";
 import { createUserAction, resetPasswordAction, setAgencyActiveAction, setUserActiveAction } from "@/server/modules/agencies/actions";
@@ -18,15 +19,15 @@ import { getAgency } from "@/server/modules/agencies/service";
 export const generateMetadata = pageTitle("Agence");
 
 export default async function AgencyPage({ params }: { params: Promise<{ id: string }> }) {
-  const { t, stored, formatDateTime, formatMoney } = await getI18n();
+  const { t, stored, formatDateTime } = await getI18n();
   await requireAdmin();
   const data = await getAgency(await readId(params));
   if (!data) notFound();
-  const { agency, members, logo } = data;
+  const { agency, members, logo, plan } = data;
   const links = [
     { href: `/clients?agence=${agency.id}`, label: t("Ses clients") },
     { href: `/rendez-vous?vue=upcoming&agence=${agency.id}`, label: t("Ses rendez-vous") },
-    ...(agency.isInternal ? [] : [{ href: `/paiements?vue=all&agence=${agency.id}`, label: t("Ses paiements") }]),
+    ...(agency.isInternal ? [] : [{ href: `/abonnement?vue=all&agence=${agency.id}`, label: t("Son abonnement") }]),
   ];
   return (
     <>
@@ -76,7 +77,7 @@ export default async function AgencyPage({ params }: { params: Promise<{ id: str
           </Panel>
           <Panel title={t("Coordonnées")}>
             <dl className="grid gap-3">
-              {[[t("Responsable"), agency.contactName], [t("Téléphone"), agency.phone && ltr(agency.phone)], [t("Ville"), agency.city], [t("Abonnement"), agency.monthlyFee ? t("{amount} / mois", { amount: formatMoney(agency.monthlyFee) }) : t("Aucun")]].map(([label, value]) => (
+              {[[t("Responsable"), agency.contactName], [t("Téléphone"), agency.phone && ltr(agency.phone)], [t("Ville"), agency.city], [t("Abonnement"), agency.monthlyFee ? t(PLAN[plan ?? "month"]) : t("Gratuit")]].map(([label, value]) => (
                 <div key={label}><dt className="text-sm text-ink-soft">{label}</dt><dd className="font-medium">{value || "-"}</dd></div>
               ))}
             </dl>

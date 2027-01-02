@@ -17,7 +17,8 @@ const HOME: Item = { href: "/tableau-de-bord", label: "Tableau de bord", shortLa
 const APPOINTMENTS: Item = { href: "/rendez-vous", label: "Rendez-vous", icon: CalendarDays, counter: "toConfirm" };
 const CLIENTS: Item = { href: "/clients", label: "Clients", icon: Users };
 const EMAILS: Item = { href: "/emails", label: "Emails reçus", shortLabel: "Emails", icon: Inbox, counter: "emails" };
-const PAYMENTS: Item = { href: "/paiements", label: "Paiements", icon: CreditCard };
+const SUBSCRIPTION: Item = { href: "/abonnement", label: "Abonnement", icon: CreditCard };
+const SUBSCRIPTIONS: Item = { ...SUBSCRIPTION, label: "Abonnements" };
 const TICKETS: Item = { href: "/tickets", label: "Tickets", icon: MessageSquare, counter: "tickets" };
 const SETTINGS: Item = { href: "/reglages", label: "Réglages", icon: Settings };
 
@@ -28,13 +29,13 @@ type Role = Viewer["role"];
 
 /** Menu complet, à gauche sur grand écran. L'administrateur gère les agences ; les rendez-vous et les emails sont leur travail. */
 const MENU: Record<Role, Item[]> = {
-  admin: [HOME, AGENCIES, CLIENTS, PAYMENTS, TICKETS, SETTINGS],
-  agency: [HOME, APPOINTMENTS, CLIENTS, EMAILS, MAILBOXES, PAYMENTS, TICKETS, SETTINGS],
+  admin: [HOME, AGENCIES, CLIENTS, SUBSCRIPTIONS, TICKETS, SETTINGS],
+  agency: [HOME, APPOINTMENTS, CLIENTS, EMAILS, MAILBOXES, SUBSCRIPTION, TICKETS, SETTINGS],
 };
 
 /** Téléphone : les pages les plus ouvertes restent sous le pouce, les autres sont dans « Plus ». */
 const TABS: Record<Role, Item[]> = {
-  admin: [HOME, AGENCIES, PAYMENTS, TICKETS],
+  admin: [HOME, AGENCIES, SUBSCRIPTIONS, TICKETS],
   agency: [HOME, APPOINTMENTS, CLIENTS, EMAILS],
 };
 

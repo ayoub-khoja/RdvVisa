@@ -23,7 +23,7 @@ export default async function SetupPage() {
   return (
     <>
       <h1 className="text-4xl leading-tight font-semibold tracking-tight">{t("Créez votre compte administrateur")}</h1>
-      <p className="mt-3 mb-8 text-base text-ink-soft">{t("Ce compte gère tout : agences, paiements, tickets et rendez-vous.")}</p>
+      <p className="mt-3 mb-8 text-base text-ink-soft">{t("Ce compte gère tout : agences, abonnements, tickets et rendez-vous.")}</p>
       <ActionForm action={setupAction} className="grid gap-5">
         {online && <SetupCodeField />}
         <TextField label={t("Votre nom")} name="name" autoComplete="name" />

@@ -9,6 +9,7 @@ import { receivedEmails } from "@/server/db/schema";
 import { missingReception, optionalEnv } from "@/server/env";
 import { UserError } from "@/server/errors";
 import { ingestEmail } from "./ingest";
+import { withAccountLink } from "./parser";
 
 /**
  * Emails des adresses clients, reçus par Resend.
@@ -69,7 +70,7 @@ export async function takeEmail(id: string) {
   const outcome = await ingestEmail({
     messageId: mail.message_id || `resend-${mail.id}`, sender: bare(mail.from),
     recipients: [...mail.to, ...mail.cc, ...mail.received_for].map(bare),
-    subject: mail.subject || "(sans objet)", body, receivedAt: mail.created_at, forged: mail.authentication?.dmarc === "fail",
+    subject: mail.subject || "(sans objet)", body: withAccountLink(body, mail.html ?? ""), receivedAt: mail.created_at, forged: mail.authentication?.dmarc === "fail",
   });
   await getDb().insert(receivedEmails).values({ id, takenAt: new Date() }).onConflictDoNothing().run();
   return outcome;

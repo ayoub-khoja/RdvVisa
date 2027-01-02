@@ -12,7 +12,8 @@ import { logoField, readLogo } from "@/server/modules/agencies/logo";
 import { approveRequest, findRequest, listRequests, refuseRequest, requestAgency } from "@/server/modules/agencies/requests";
 import { createAgency, getAgency, listAgencies, updateAgency } from "@/server/modules/agencies/service";
 import { listAppointments, setAppointmentStatus } from "@/server/modules/appointments/service";
-import { addPayment, billingTotals, createCharge, createMonthlyCharges, getCharge, listCharges } from "@/server/modules/billing/service";
+import { addPayment, billingTotals, createCharge, getCharge, listCharges } from "@/server/modules/billing/service";
+import { createSubscriptionCharges } from "@/server/modules/billing/plans";
 import { clientsByAgency, getClient, importClients, listClients, updateClient } from "@/server/modules/clients/service";
 import { getCounters } from "@/server/modules/dashboard/service";
 import { loadDemo, removeDemo } from "@/server/modules/demo/service";
@@ -168,8 +169,8 @@ describe("paiements", () => {
   it("marque le retard et ne crée un abonnement qu'une fois par mois", async () => {
     const late = await createCharge({ agencyId: b.id, label: "Vieux", amount: 5000, dueDate: inDays(-1) });
     expect((await getCharge(admin, late))!.status).toBe("late");
-    expect(await createMonthlyCharges("2027-02")).toEqual({ created: 2, payers: 2 });
-    expect((await createMonthlyCharges("2027-02")).created).toBe(0);
+    expect(await createSubscriptionCharges("2027-02")).toEqual({ created: 2, payers: 2 });
+    expect((await createSubscriptionCharges("2027-02")).created).toBe(0);
   });
 });
 

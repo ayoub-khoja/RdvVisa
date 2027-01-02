@@ -62,6 +62,11 @@ export const PAYMENT_METHOD = {
   other: "Autre",
 } as const;
 
+/** Offres d'abonnement des agences. */
+export const PLAN = { month: "Par mois", year: "Par an" } as const;
+/** Tarif de départ, en millimes. L'administrateur le change dans la page Abonnements. */
+export const DEFAULT_PRICES = { monthly: 100_000, yearlyDiscount: 200_000 } as const;
+
 export const REVIEW_REASON = {
   no_date: "Aucune date de rendez-vous trouvée",
   ambiguous_date: "Plusieurs dates possibles",
@@ -79,6 +84,7 @@ export type ChargeStatus = keyof typeof CHARGE_STATUS;
 export type TicketStatus = keyof typeof TICKET_STATUS;
 export type TicketPriority = keyof typeof TICKET_PRIORITY;
 export type EmailStatus = keyof typeof EMAIL_STATUS;
+export type Plan = keyof typeof PLAN;
 export type PaymentMethod = keyof typeof PAYMENT_METHOD;
 export type ReviewReason = keyof typeof REVIEW_REASON;
 export type Tone = "neutral" | "warning" | "success" | "info" | "danger" | "muted";

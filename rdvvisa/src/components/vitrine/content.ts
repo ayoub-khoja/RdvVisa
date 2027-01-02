@@ -15,7 +15,7 @@ export const TRAVELLER_STEPS = [
 export const AGENCY_FEATURES = [
   { title: "Les rendez-vous se remplissent seuls", text: "Les emails TLScontact sont lus et rattachés au bon client. Pour un autre centre, l'agence ajoute la date à la main." },
   { title: "Le doute est signalé", text: "Un email incomplet attend votre vérification. Rien n'est enregistré au hasard." },
-  { title: "Paiements et questions au même endroit", text: "Abonnement, reste à payer et tickets sont visibles à tout moment." },
+  { title: "Abonnement et questions au même endroit", text: "Offre, reste à payer et tickets sont visibles à tout moment." },
   { title: "Chaque agence a son espace", text: "Elle voit seulement ses propres clients, sur ordinateur comme sur téléphone." },
 ] as const;
 

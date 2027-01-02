@@ -12,6 +12,7 @@ import { UserError } from "@/server/errors";
 import { decrypt, encrypt } from "@/server/secrets";
 import { getOwnedMailbox } from "./mailboxes";
 import { ingestEmail, type IncomingEmail, type IngestOutcome } from "./ingest";
+import { withAccountLink } from "./parser";
 
 /** Lecture directe des boîtes existantes (Gmail et autres), sans rien y modifier. */
 const FIRST_READ_DAYS = 60;
@@ -132,7 +133,7 @@ export function toIncoming(mail: ParsedMail, box: { id: number; address: string 
   const body = mail.text ?? "";
   return {
     messageId: mail.messageId ?? createHash("sha256").update(`${sender}|${mail.subject}|${mail.date?.toISOString()}|${body}`).digest("hex"),
-    mailboxId: box.id, sender, recipients: [box.address], subject: mail.subject ?? "(sans objet)", body,
+    mailboxId: box.id, sender, recipients: [box.address], subject: mail.subject ?? "(sans objet)", body: withAccountLink(body, mail.html || ""),
     // L'heure d'arrivée, et non celle que l'expéditeur a écrite : c'est elle qui lance le délai de paiement.
     receivedAt: fallbackDate, forged: isForged(mail, isJunk),
   };

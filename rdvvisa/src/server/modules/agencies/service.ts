@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { hashPassword, temporaryPassword } from "@/server/auth/password";
 import { getDb } from "@/server/db";
-import { agencies, agencyLogos, appointments, clientAddresses, clients, mailboxes, pushDevices, sessions, users } from "@/server/db/schema";
+import { agencies, agencyLogos, appointments, clientAddresses, clients, mailboxes, pushDevices, sessions, subscriptions, users } from "@/server/db/schema";
 import { UserError } from "@/server/errors";
 import { saveLogo, type LogoChange } from "./logo";
 
@@ -101,11 +101,13 @@ export function listAgencies() {
   return db.select({
     agency: agencies,
     logo: agencyLogos.updatedAt,
+    plan: subscriptions.plan,
     clients: sql<number>`coalesce(${clientCounts.value}, 0)`,
     mailboxes: sql<number>`coalesce(${mailboxCounts.value}, 0)`,
     toConfirm: sql<number>`coalesce(${pending.value}, 0)`,
   }).from(agencies)
     .leftJoin(agencyLogos, eq(agencyLogos.agencyId, agencies.id))
+    .leftJoin(subscriptions, eq(subscriptions.agencyId, agencies.id))
     .leftJoin(clientCounts, eq(clientCounts.agencyId, agencies.id))
     .leftJoin(mailboxCounts, eq(mailboxCounts.agencyId, agencies.id))
     .leftJoin(pending, eq(pending.agencyId, agencies.id))
@@ -127,5 +129,6 @@ export async function getAgency(id: number) {
     mustChangePassword: users.mustChangePassword,
   }).from(users).where(eq(users.agencyId, id)).orderBy(users.id).all();
   const logo = await db.select({ updatedAt: agencyLogos.updatedAt }).from(agencyLogos).where(eq(agencyLogos.agencyId, id)).get();
-  return { agency, members, logo: logo?.updatedAt.getTime() ?? null };
+  const subscription = await db.select({ plan: subscriptions.plan }).from(subscriptions).where(eq(subscriptions.agencyId, id)).get();
+  return { agency, members, plan: subscription?.plan ?? null, logo: logo?.updatedAt.getTime() ?? null };
 }

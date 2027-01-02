@@ -29,6 +29,9 @@ export const optionalDate = z
 
 export const timeField = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, msg("Heure non valide.")).default("");
 
+/** Tarif commun ou accès gratuit. */
+export const billedField = z.enum(["yes", "no"]).transform((value) => value === "yes");
+
 export const moneyField = z.string().transform((value, context) => {
   const amount = parseMoney(value);
   if (amount === null) context.addIssue({ code: "custom", message: msg("Montant non valide.") });

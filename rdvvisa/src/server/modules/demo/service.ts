@@ -7,7 +7,8 @@ import { hashPassword } from "@/server/auth/password";
 import type { Viewer } from "@/server/auth/viewer";
 import { getDb } from "@/server/db";
 import { agencies, users } from "@/server/db/schema";
-import { addPayment, createCharge, createMonthlyCharges } from "@/server/modules/billing/service";
+import { addPayment, createCharge } from "@/server/modules/billing/service";
+import { createSubscriptionCharges } from "@/server/modules/billing/plans";
 import { createClient } from "@/server/modules/clients/service";
 import { ingestEmail } from "@/server/modules/mail/ingest";
 import { addMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
@@ -64,7 +65,7 @@ export async function loadDemo() {
       ? { subject: "Ajouter une nouvelle boîte email", priority: "normal", body: "Bonjour, pouvez-vous ajouter une quatrième boîte à notre agence ?" }
       : { subject: "Un client a changé de numéro", priority: "urgent", body: "Bonjour, comment modifier le téléphone d'un client ?" });
   }
-  await createMonthlyCharges(now.slice(0, 7));
+  await createSubscriptionCharges(now.slice(0, 7));
 }
 
 export async function demoStatus() {
@@ -88,7 +89,7 @@ export const DEMO_REMOVAL = [
   `DELETE FROM client_addresses WHERE client_id IN (SELECT id FROM clients WHERE agency_id IN ${DEMO})`,
   `DELETE FROM emails WHERE mailbox_id IN (SELECT id FROM mailboxes WHERE agency_id IN ${DEMO})`,
   `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE agency_id IN ${DEMO})`,
-  ...["tickets", "charges", "clients", "mailboxes", "users", "agency_logos"].map((table) => `DELETE FROM ${table} WHERE agency_id IN ${DEMO}`),
+  ...["tickets", "charges", "clients", "mailboxes", "users", "agency_logos", "subscriptions"].map((table) => `DELETE FROM ${table} WHERE agency_id IN ${DEMO}`),
   "DELETE FROM agencies WHERE is_demo = 1",
 ];
 

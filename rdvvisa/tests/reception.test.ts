@@ -12,7 +12,7 @@ import { setSlotPaid, slotsToPay } from "@/server/modules/appointments/service";
 import { getClient, listClients } from "@/server/modules/clients/service";
 import { createClientAddress, getClientAddress } from "@/server/modules/mail/addresses";
 import { listMailboxes, mailboxOptions } from "@/server/modules/mail/mailboxes";
-import { findAccountLink, findCode, isAccountEmail } from "@/server/modules/mail/parser";
+import { findAccountLink, findCode, isAccountEmail, withAccountLink } from "@/server/modules/mail/parser";
 import { catchUp, checkReception, isSignedByResend, takeEmail } from "@/server/modules/mail/reception";
 import { clientEmails, freshAccountEmails, getEmail } from "@/server/modules/mail/service";
 import { pendingAlarms } from "@/server/modules/push/alerts";
@@ -236,10 +236,30 @@ describe("emails de compte", () => {
     expect(isAccountEmail(subject, "Connectez-vous à votre espace.")).toBe(false);
   });
 
+  it("ne se laisse pas tromper par les mentions générales d'un email d'activation", () => {
+    const subject = "TLScontact - Action requise sur votre compte";
+    const general = " Ce compte vous permet de gérer vos rendez-vous. Les frais de paiement et la liste d'attente sont expliqués sur notre site.";
+    expect(isAccountEmail(subject, activation(general))).toBe(true);
+    expect(isAccountEmail(subject, activation(general).replace(/\[https.*?\]/, ""))).toBe(true);
+    expect(isAccountEmail(subject, `Vérifiez votre adresse. https://auth.visas-fr.tlscontact.com/auth/realms/atlas/login-actions/action-token?key=abc${general}`)).toBe(true);
+    for (const news of [
+      "Un rendez-vous vous a été attribué.", "Votre créneau est disponible.", "An appointment has been assigned to you.", "Paiement requis.",
+      "Veuillez procéder au paiement des frais de service.", "Votre rendez-vous sera automatiquement annulé faute de paiement dans les 2 heures.", "Vous avez été sélectionné : payez les frais pour confirmer le rendez-vous.",
+    ]) expect(isAccountEmail(subject, activation(` ${news}`)), news).toBe(false);
+    // Sans demande d'activation, le doute garde l'alarme.
+    expect(isAccountEmail(subject, `Connectez-vous à votre compte pour continuer.${general}`)).toBe(false);
+  });
+
   it("n'ouvre qu'un lien de TLScontact", () => {
     expect(findAccountLink(activation())).toBe("https://auth.visas-fr.tlscontact.com/auth/realms/atlas/login-actions/action-token?key=eyrdvpayer");
     expect(findAccountLink("https://tlscontact.com.pirate.test/activation?x=1 https://eviltlscontact.com/activation")).toBeNull();
     expect(findAccountLink("https://www.tlscontact.com/contact")).toBeNull();
+  });
+
+  it("garde le lien d'un bouton absent du texte simple", () => {
+    const html = '<a href="https://auth.visas-fr.tlscontact.com/login-actions/action-token?key=a&amp;tab=b">Activer</a><a href="https://visas-fr.tlscontact.com/">Site</a>';
+    expect(findAccountLink(withAccountLink("Activer mon compte", html))).toBe("https://auth.visas-fr.tlscontact.com/login-actions/action-token?key=a&tab=b");
+    expect(withAccountLink("Bonjour", '<a href="https://pirate.test/action-token">x</a>')).toBe("Bonjour");
   });
 
   it("lit un seul code, jamais une date", () => {

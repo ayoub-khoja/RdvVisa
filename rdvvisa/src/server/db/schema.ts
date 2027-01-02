@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
-  APPOINTMENT_STATUS, CLIENT_STATUS, EMAIL_STATUS, PAYMENT_METHOD, REVIEW_REASON, TICKET_PRIORITY, TICKET_STATUS,
+  APPOINTMENT_STATUS, CLIENT_STATUS, EMAIL_STATUS, PAYMENT_METHOD, PLAN, REVIEW_REASON, TICKET_PRIORITY, TICKET_STATUS,
   keysOf,
 } from "@/lib/constants";
 
@@ -15,6 +15,7 @@ export const agencies = sqliteTable("agencies", {
   contactName: text("contact_name").notNull().default(""),
   phone: text("phone").notNull().default(""),
   city: text("city").notNull().default(""),
+  /** Zéro : accès gratuit. Sinon l'agence paie le tarif commun (`planPrices`), quel que soit le montant écrit ici. */
   monthlyFee: integer("monthly_fee").notNull().default(0),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   /** L'agence interne regroupe les clients directs de l'administrateur. */
@@ -162,7 +163,7 @@ export const charges = sqliteTable("charges", {
   label: text("label").notNull(),
   amount: integer("amount").notNull(),
   dueDate: text("due_date").notNull(),
-  /** « AAAA-MM » pour un abonnement mensuel : empêche de le créer deux fois. */
+  /** « AAAA-MM » pour un mois d'abonnement, « AAAA-MM/12 » pour une année qui commence ce mois : empêche de les créer deux fois. */
   period: text("period"),
   cancelled: integer("cancelled", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
@@ -170,6 +171,20 @@ export const charges = sqliteTable("charges", {
   index("charges_agency_due_idx").on(t.agencyId, t.dueDate),
   uniqueIndex("charges_agency_period_idx").on(t.agencyId, t.period),
 ]);
+
+/** Une seule ligne (id = 1) : tarif de l'abonnement, le même pour toutes les agences. */
+export const planPrices = sqliteTable("plan_prices", {
+  id: integer("id").primaryKey(),
+  monthly: integer("monthly").notNull(),
+  /** Remise sur douze mois payés en une fois. */
+  yearlyDiscount: integer("yearly_discount").notNull(),
+});
+
+/** Offre choisie par une agence. Absente : au mois. */
+export const subscriptions = sqliteTable("subscriptions", {
+  agencyId: integer("agency_id").primaryKey().references(() => agencies.id, { onDelete: "cascade" }),
+  plan: text("plan", { enum: keysOf(PLAN) }).notNull(),
+});
 
 export const payments = sqliteTable("payments", {
   id: id(),
