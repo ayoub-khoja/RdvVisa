@@ -18,7 +18,7 @@ const STARS = Array.from({ length: 11 }, (_, index) => {
   return { x: at(0), y: at(1), radius: 9 + 13 * t };
 });
 
-/** Illustration : la carte Schengen, un passeport dessiné pour RdvVisa et un exemple de rendez-vous. */
+/** Illustration : la carte Schengen, un passeport et un exemple de rendez-vous. */
 export async function HeroScene({ className = "w-full" }: { className?: string }) {
   const { t } = await getI18n();
   return (
@@ -28,12 +28,12 @@ export async function HeroScene({ className = "w-full" }: { className?: string }
         {STARS.map((star, index) => (
           <path key={index} d={starPath(star.x, star.y, star.radius)} className="star-on fill-gold" style={{ animationDelay: `${0.25 + index * 0.09}s` }} />
         ))}
-        {/* Photo : Habib M'henni, Wikimedia Commons, CC BY-SA 4.0, détourée. Le crédit est dans le pied de page de l'accueil. */}
+        {/* Image créée pour RdvVisa, comme celles de `photos` : aucun crédit à afficher. */}
         <g transform="translate(36 572) rotate(-9 145 207)">
           <rect x="6" y="18" width="290" height="415" rx="14" fill="#04103a" opacity="0.5" />
           <rect x="-5" y="6" width="288" height="413" rx="12" fill="#efe8d6" />
           <rect x="-2.5" y="3" width="288" height="413" rx="12" fill="#cfc6ae" />
-          <image href="/vitrine/passeport.webp" width="290" height="415" />
+          <image href="/vitrine/passeport.webp" width="288" height="418" />
         </g>
       </svg>
       <div className="absolute top-[27%] start-0 w-[52%] max-w-72 sm:w-[48%] rounded-xl bg-white text-ink shadow-[0_18px_40px_-12px_rgb(4_16_58/0.7)]">

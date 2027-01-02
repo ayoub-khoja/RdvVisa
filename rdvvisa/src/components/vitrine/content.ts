@@ -6,6 +6,14 @@ export const SCHENGEN = [
   "Roumanie", "Slovaquie", "Slovénie", "Suède", "Suisse", "Tchéquie",
 ] as const;
 
+/** Code des visas, règlement (CE) 810/2009 : articles 9, 12 et 15. Relu en janvier 2027. */
+export const DESTINATIONS = [
+  { country: "France", alt: "La tour Eiffel au bout d'une rue de Paris" },
+  { country: "Italie", alt: "Le Colisée à Rome" },
+  { country: "Espagne", alt: "La place d'Espagne à Séville" },
+  { country: "Allemagne", alt: "La porte de Brandebourg à Berlin" },
+] as const;
+
 export const TRAVELLER_STEPS = [
   { title: "Vous nous écrivez", text: "Sur WhatsApp, avec le pays et la période de votre voyage." },
   { title: "Nous suivons votre demande", text: "Votre dossier et vos emails de rendez-vous sont surveillés au même endroit." },
